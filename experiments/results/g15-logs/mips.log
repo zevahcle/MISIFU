@@ -1,0 +1,4 @@
+MIPS gt done
+signatures in 523s
+inverted built; skew max/mean = 9.7
+MIPS-MISI: recall@10 = 0.9930   (5.6 ms/q, CPU verify)

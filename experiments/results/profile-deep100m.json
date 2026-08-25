@@ -1,0 +1,30 @@
+{
+  "data": "x.npy",
+  "x": "deep-100M.X.npy",
+  "q": "deep-100M.Q.npy",
+  "gold": "deep-100M.gold.npy",
+  "normalize": false,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 64,
+  "C": 10000,
+  "scoring": "idf",
+  "nq": 2000,
+  "tag": "deep100m",
+  "n": 100000000,
+  "d": 96,
+  "m": 2000000,
+  "t_inner": 0.05458476580679417,
+  "t_merge": 2.97004596889019,
+  "t_accum": 2.8837914522737265,
+  "t_verify": 0.1759595088660717,
+  "mem": {
+    "postings_ids": 25600000000,
+    "postings_ranks": 6400000000,
+    "offsets": 16000008,
+    "forward_sigs": 25600000000,
+    "sample_vectors": 768000000,
+    "scoreboard_per_thread": 400000000,
+    "vectors_full": 38400000000
+  }
+}

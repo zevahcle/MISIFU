@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=64", "pybind11>=2.12"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "misifu"
+version = "0.0.1"
+description = "MISIFU: shared-neighbor metric index over a linear-size sample, aimed at ultra-scale databases"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Edgar Chavez" }]
+keywords = ["similarity-search", "nearest-neighbor", "metric-space", "ann", "inverted-index"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = ["numpy"]
+
+[project.urls]
+Homepage = "https://github.com/zevahcle/MISIFU"
+Source = "https://github.com/zevahcle/MISIFU"
+
+[project.scripts]
+misifu = "misifu.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest"]
+hdf5 = ["h5py"]            # ann-benchmarks .hdf5 datasets in the CLI
+graft = []                 # pip install git+https://github.com/zevahcle/graft-ann
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+packages = ["misifu"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

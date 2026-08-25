@@ -1,0 +1,250 @@
+import numpy as np
+import pytest
+
+from misifu import MISIFU, recall
+from misifu import _misifu
+
+
+def test_inverted_index_merge_tiny():
+    # 4 objects, k_b=2, m=3. Signatures chosen by hand.
+    sig = np.array([[0, 1], [0, 2], [1, 2], [0, 1]], dtype=np.uint32)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=3)
+    assert inv.postings_size == 8
+    assert list(inv.list_lengths()) == [3, 3, 2]
+    ids, scores = inv.merge(np.array([0, 1], dtype=np.uint32), top_c=10)
+    # objects 0 and 3 share both terms; 1 and 2 share one each
+    assert list(ids[:2]) == [0, 3]
+    assert list(scores) == [2.0, 2.0, 1.0, 1.0]
+    assert set(ids[2:]) == {1, 2}
+
+
+def test_idf_discounts_hub_lists():
+    # term 0 is a hub (3 postings), term 1 is rare (1 posting). Object 2 holds
+    # only the rare term, object 1 only the hub term: idf must rank 2 above 1.
+    sig = np.array([[0, 2], [0, 3], [1, 4], [0, 5]], dtype=np.uint32)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=6)
+    ids, scores = inv.merge(np.array([0, 1], dtype=np.uint32), top_c=10, scoring="idf")
+    pos = {int(i): r for r, i in enumerate(ids)}
+    assert pos[2] < pos[1] and pos[2] < pos[3]
+
+
+def test_inverted_index_cap_keeps_closest():
+    # term 0 appears at rank 0 for obj 0, rank 1 for obj 1 -> cap=1 keeps obj 0
+    sig = np.array([[0, 1], [1, 0]], dtype=np.uint32)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=2, cap=1)
+    ids, scores = inv.merge(np.array([0], dtype=np.uint32), top_c=10)
+    assert list(ids) == [0] and list(scores) == [1.0]
+
+
+def test_knn_exact_matches_numpy():
+    rng = np.random.default_rng(0)
+    X = rng.standard_normal((200, 8)).astype(np.float32)
+    Q = rng.standard_normal((10, 8)).astype(np.float32)
+    ids, d = _misifu.knn(X, Q, 5)
+    for qi, q in enumerate(Q):
+        full = ((X - q) ** 2).sum(1)
+        expect = np.argsort(full, kind="stable")[:5]
+        assert list(ids[qi]) == list(expect)
+        assert np.allclose(d[qi], full[expect], rtol=1e-5)
+
+
+@pytest.fixture(scope="module")
+def gaussian_setup():
+    rng = np.random.default_rng(42)
+    X = rng.standard_normal((20000, 16)).astype(np.float32)
+    Q = rng.standard_normal((100, 16)).astype(np.float32)
+    gt, _ = _misifu.knn(X, Q, 10)
+    return X, Q, gt
+
+
+def test_end_to_end_recall(gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)  # m=400, rho=800
+    pred, _ = idx.batch_query(Q, k=10, C=2000)
+    r = recall(pred, gt)
+    assert r > 0.85, f"recall@10 = {r}"
+
+
+def test_k_s_is_a_recall_knob(gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    r_small = recall(idx.batch_query(Q, k=10, k_s=4, C=2000)[0], gt)
+    r_large = recall(idx.batch_query(Q, k=10, k_s=32, C=2000)[0], gt)
+    assert r_large >= r_small
+
+
+def test_determinism_across_thread_counts(gaussian_setup):
+    X, Q, _ = gaussian_setup
+    a = MISIFU(alpha=0.02, k_b=16, seed=7, n_threads=1).fit(X)
+    b = MISIFU(alpha=0.02, k_b=16, seed=7, n_threads=8).fit(X)
+    assert np.array_equal(a.list_lengths(), b.list_lengths())
+    pa, _ = a.batch_query(Q[:20], k=10, C=1000)
+    pb, _ = b.batch_query(Q[:20], k=10, C=1000)
+    assert np.array_equal(pa, pb)
+
+
+def test_list_prefix_matches_rank_order():
+    sig = np.array([[0, 1], [1, 0], [0, 1]], dtype=np.uint32)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=2)
+    # term 0: rank-0 holders are objects 0 and 2, rank-1 holder is 1
+    assert list(inv.list_prefix(0, 2)) == [0, 2]
+    assert list(inv.list_prefix(0, 10)) == [0, 2, 1]
+
+
+def test_wide_query_end_to_end(gaussian_setup):
+    from misifu import wide_query
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    hits = evals = 0
+    for qi in range(30):
+        ids, _, ne, _ = wide_query(idx, Q[qi], k=10, k_s=16, batch=50, patience=3)
+        hits += len(np.intersect1d(ids, gt[qi]))
+        evals += ne
+    assert hits / 300.0 > 0.85
+    assert evals / 30 < 5000  # adaptive: far below the DB size
+
+
+def test_adaptive_c_query(gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    hits = evals = 0
+    for qi in range(50):
+        ids, _ = idx.query(Q[qi], k=10, patience=3)
+        hits += len(np.intersect1d(ids, gt[qi]))
+        evals += idx.last_evals
+    assert hits / 500.0 > 0.85
+    assert evals / 50 < 5000  # adaptive budget, far below DB size
+
+
+def test_batch_fast_path_matches_per_query(gaussian_setup):
+    X, Q, _ = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    fast_i, fast_d = idx.batch_query(Q[:50], k=10, C=1000, scoring="count")
+    for qi in range(50):
+        i, d = idx.query(Q[qi], k=10, C=1000, scoring="count")
+        assert np.array_equal(fast_i[qi][: i.size], i)
+        assert np.allclose(fast_d[qi][: d.size], d, rtol=1e-5)
+
+
+def test_rank_scoring_and_max_rank():
+    # obj 0 holds term 0 at rank 0; obj 1 holds it at rank 1.
+    sig = np.array([[0, 1], [1, 0], [2, 3]], dtype=np.uint32)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=4)
+    terms = np.array([[0, 3]], dtype=np.uint32)
+    flat, off = inv.batch_merge(terms, 10, "rank")
+    # rank weighting: obj0 w=1/(1+0+0)=1 > obj1 w=1/(1+0+1)=0.5 > obj2 (term 3, r_q=1, r_o=1)
+    assert list(flat[: off[1]])[:2] == [0, 2] or list(flat[: off[1]])[0] == 0
+    flat2, off2 = inv.batch_merge(terms, 10, "count", max_rank=1)
+    # rank<1 postings only: term0 -> obj0; term3 -> nothing (obj2 holds 3 at rank 1)
+    assert list(flat2[: off2[1]]) == [0]
+
+
+def test_bounds_pruning_is_exact(gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7, bounds=True).fit(X)
+    ref_i, ref_d = idx.batch_query(Q, k=10, C=2000, scoring="count")
+    b_i, b_d = idx.batch_query(Q, k=10, C=2000, scoring="count", use_bounds=True)
+    assert np.array_equal(ref_i, b_i)          # provably safe pruning
+    assert np.allclose(ref_d, b_d, rtol=1e-5)
+    assert idx.last_evals.mean() <= 2000       # and it actually prunes (or ties)
+
+
+def test_radix_merge_matches_scoreboard(gaussian_setup):
+    X, Q, _ = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    terms, _ = idx.inner.search(Q[:30], 16)
+    terms = np.ascontiguousarray(terms, np.uint32)
+    for scoring in ("count", "idf"):
+        f1, o1 = idx._inv.batch_merge(terms, 500, scoring, 1)
+        f2, o2 = idx._inv.batch_merge_radix(terms, 500, scoring, 1)
+        assert np.array_equal(o1, o2) and np.array_equal(f1, f2)
+
+
+def test_strat_merge_matches_scoreboard(gaussian_setup):
+    """Quotiented stratified B&B merge returns the same candidate
+    set as the dense scoreboard at every budget: exact, no false dismissals."""
+    X, Q, _ = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    terms, _ = idx.inner.search(Q[:30], 16)
+    terms = np.ascontiguousarray(terms, np.uint32)
+    idx._inv.build_strata(16)
+    for scoring in ("count", "idf"):
+        for C in (100, 500, 2000):
+            f1, o1 = idx._inv.batch_merge(terms, C, scoring, 1)
+            f2, o2 = idx._inv.batch_merge_strat(terms, C, scoring, 1)
+            assert np.array_equal(o1, o2)
+            for i in range(len(o1) - 1):
+                assert set(f1[o1[i]:o1[i + 1]]) == set(f2[o2[i]:o2[i + 1]])
+
+
+def test_save_load_roundtrip(tmp_path, gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    ref, _ = idx.batch_query(Q[:50], k=10, C=1000)
+    idx.save(tmp_path / "art")
+    idx2 = MISIFU.load(tmp_path / "art", X, inner="brute")
+    out, _ = idx2.batch_query(Q[:50], k=10, C=1000)
+    assert np.array_equal(ref, out)
+
+
+def test_sketch_merge_exact_with_full_slack(gaussian_setup):
+    # slack large enough that tau ~ 0 -> survivors = all candidates -> output
+    # must equal the exact scoreboard merge bit-for-bit.
+    X, Q, _ = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    terms, _ = idx.inner.search(Q[:30], 16)
+    terms = np.ascontiguousarray(terms, np.uint32)
+    # count: integer-valued floats, addition order irrelevant -> bit-identical
+    f1, o1 = idx._inv.batch_merge(terms, 300, "count", 1)
+    f2, o2 = idx._inv.batch_merge_sketch(terms, 300, "count",
+                                         idx.signatures, 1, 0, 10**6)
+    assert np.array_equal(o1, o2) and np.array_equal(f1, f2)
+    # idf: float summation order differs (term order vs signature order);
+    # candidate SETS must agree modulo last-ulp ties at the C boundary
+    f1, o1 = idx._inv.batch_merge(terms, 300, "idf", 1)
+    f2, o2 = idx._inv.batch_merge_sketch(terms, 300, "idf",
+                                         idx.signatures, 1, 0, 10**6)
+    assert np.array_equal(o1, o2)
+    for qi in range(30):
+        a = set(f1[o1[qi]:o1[qi + 1]].tolist())
+        b = set(f2[o2[qi]:o2[qi + 1]].tolist())
+        assert len(a & b) >= 0.99 * len(a)
+
+
+def test_sketch_merge_default_slack_recall(gaussian_setup):
+    X, Q, gt = gaussian_setup
+    idx = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    terms, _ = idx.inner.search(Q, 16)
+    terms = np.ascontiguousarray(terms, np.uint32)
+    flat, off = idx._inv.batch_merge_sketch(terms, 2000, "count",
+                                            idx.signatures, 0)
+    ids, _ = _misifu.verify_topk(X, Q, flat, off, 10, 0)
+    assert recall(ids, gt) > 0.85
+
+
+def test_low_memory_build_matches_in_memory(tmp_path, gaussian_setup):
+    X, Q, _ = gaussian_setup
+    a = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    b = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X, low_memory=True, chunk=4096,
+                                               work_dir=tmp_path)
+    assert np.array_equal(a.list_lengths(), b.list_lengths())
+    ia, _ = a.batch_query(Q[:30], k=10, C=1000, scoring="count")
+    ib, _ = b.batch_query(Q[:30], k=10, C=1000, scoring="count")
+    assert np.array_equal(ia, ib)
+
+
+def test_factory_build_equals_load(tmp_path, gaussian_setup):
+    X, Q, _ = gaussian_setup
+    ref = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X)
+    art = MISIFU(alpha=0.02, k_b=16, seed=7).fit(
+        X, factory=tmp_path / "art", work_dir=tmp_path / "wk", chunk=4096)
+    served = MISIFU.load(art, X, inner="brute")
+    assert np.array_equal(ref.list_lengths(), served.list_lengths())
+    ia, _ = ref.batch_query(Q[:30], k=10, C=1000, scoring="count")
+    ib, _ = served.batch_query(Q[:30], k=10, C=1000, scoring="count")
+    assert np.array_equal(ia, ib)

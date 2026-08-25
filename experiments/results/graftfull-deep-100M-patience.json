@@ -1,0 +1,61 @@
+{
+  "x": "deep-100M.X.npy",
+  "q": "deep-100M.Q.npy",
+  "gold": "deep-100M.gold.npy",
+  "k": 10,
+  "T": 8,
+  "harvest": 400,
+  "harvest_cap": 64,
+  "patience": 64,
+  "seed": 42,
+  "threads": 0,
+  "ef": [
+    20,
+    50,
+    100,
+    200,
+    400,
+    800
+  ],
+  "tag": "deep-100M-patience",
+  "n": 100000000,
+  "build_s": 14764.7,
+  "rows": [
+    {
+      "ef": 20,
+      "recall": 0.7373,
+      "qps": 2523.1,
+      "ms_per_query": 0.396
+    },
+    {
+      "ef": 50,
+      "recall": 0.8751,
+      "qps": 2585.6,
+      "ms_per_query": 0.387
+    },
+    {
+      "ef": 100,
+      "recall": 0.9388,
+      "qps": 2360.9,
+      "ms_per_query": 0.424
+    },
+    {
+      "ef": 200,
+      "recall": 0.9738,
+      "qps": 2172.8,
+      "ms_per_query": 0.46
+    },
+    {
+      "ef": 400,
+      "recall": 0.9893,
+      "qps": 1834.0,
+      "ms_per_query": 0.545
+    },
+    {
+      "ef": 800,
+      "recall": 0.9956,
+      "qps": 1005.9,
+      "ms_per_query": 0.994
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "data": "data/glove-200-angular.hdf5",
+  "normalize": true,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 128,
+  "C": [
+    10000,
+    20000
+  ],
+  "scoring": "idf",
+  "nq": 1000,
+  "iters": 3,
+  "delta": 0.15,
+  "seed": 1,
+  "rows": [
+    {
+      "iter": 0,
+      "mean": 3200.0,
+      "cv": 1.37,
+      "p99_over_mean": 5.9,
+      "max_over_mean": 48.1,
+      "recall": {
+        "10000": 0.9063,
+        "20000": 0.9395
+      }
+    },
+    {
+      "iter": 1,
+      "mean": 3200.0,
+      "cv": 1.27,
+      "p99_over_mean": 5.5,
+      "max_over_mean": 42.8,
+      "recall": {
+        "10000": 0.9039,
+        "20000": 0.9377
+      }
+    },
+    {
+      "iter": 2,
+      "mean": 3200.0,
+      "cv": 1.17,
+      "p99_over_mean": 5.2,
+      "max_over_mean": 38.9,
+      "recall": {
+        "10000": 0.9014,
+        "20000": 0.9358
+      }
+    },
+    {
+      "iter": 3,
+      "mean": 3200.0,
+      "cv": 1.12,
+      "p99_over_mean": 5.0,
+      "max_over_mean": 35.7,
+      "recall": {
+        "10000": 0.9007,
+        "20000": 0.9343
+      }
+    }
+  ]
+}

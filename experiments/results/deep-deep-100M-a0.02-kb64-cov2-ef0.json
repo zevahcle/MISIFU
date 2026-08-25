@@ -1,0 +1,47 @@
+{
+  "x": "deep-100M.X.npy",
+  "q": "deep-100M.Q.npy",
+  "gold": "deep-100M.gold.npy",
+  "alpha": 0.02,
+  "k_b": 64,
+  "k": 10,
+  "seed": 1,
+  "coverage": 2,
+  "inner_ef": 0,
+  "points": [
+    "64:5000:idf",
+    "64:10000:idf",
+    "128:20000:idf"
+  ],
+  "tag": null,
+  "n": 100000000,
+  "build_s": 18241.5,
+  "build_stamps": [
+    5233.5,
+    11369.7,
+    18241.5
+  ],
+  "rows": [
+    {
+      "k_s": 64,
+      "C": 5000,
+      "scoring": "idf",
+      "recall": 0.9813,
+      "qps": 336.4
+    },
+    {
+      "k_s": 64,
+      "C": 10000,
+      "scoring": "idf",
+      "recall": 0.9902,
+      "qps": 302.0
+    },
+    {
+      "k_s": 128,
+      "C": 20000,
+      "scoring": "idf",
+      "recall": 0.9967,
+      "qps": 174.7
+    }
+  ]
+}

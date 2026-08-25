@@ -1,0 +1,67 @@
+{
+  "stats": {
+    "dataset": "sift-hr",
+    "normalize": false,
+    "n": 1000000,
+    "dim": 128,
+    "m": 20000,
+    "alpha": 0.02,
+    "k_b": 64,
+    "rho": 3200.0,
+    "seed": 1,
+    "inner": "graft",
+    "cap": 0,
+    "build_s": 21.8,
+    "postings": 64000000,
+    "list_mean": 3200.0,
+    "list_p50": 2452.0,
+    "list_p99": 12795.199999999968,
+    "list_max": 24824.0,
+    "skew_max_over_mean": 7.8,
+    "git": "d506d71"
+  },
+  "rows": [
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.995,
+      "ms_per_query": 12.58
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.9982,
+      "ms_per_query": 12.58
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 20000,
+      "recall": 0.9994,
+      "ms_per_query": 12.58
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 5000,
+      "recall": 0.9962,
+      "ms_per_query": 18.13
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 10000,
+      "recall": 0.9984,
+      "ms_per_query": 18.13
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 20000,
+      "recall": 0.9992,
+      "ms_per_query": 18.13
+    }
+  ]
+}

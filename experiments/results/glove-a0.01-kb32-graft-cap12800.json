@@ -1,0 +1,67 @@
+{
+  "stats": {
+    "dataset": "glove",
+    "normalize": true,
+    "n": 1183514,
+    "dim": 200,
+    "m": 11835,
+    "alpha": 0.01,
+    "k_b": 32,
+    "rho": 3200.0,
+    "seed": 1,
+    "inner": "graft",
+    "cap": 12800,
+    "build_s": 32.55,
+    "postings": 35193555,
+    "list_mean": 2973.7,
+    "list_p50": 2164.0,
+    "list_p99": 12800.0,
+    "list_max": 12800.0,
+    "skew_max_over_mean": 4.3,
+    "git": "a6d519b"
+  },
+  "rows": [
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 1000,
+      "recall": 0.614,
+      "ms_per_query": 11.55
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.7828,
+      "ms_per_query": 11.55
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.8344,
+      "ms_per_query": 11.55
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 1000,
+      "recall": 0.5954,
+      "ms_per_query": 10.81
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.7694,
+      "ms_per_query": 10.81
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.824,
+      "ms_per_query": 10.81
+    }
+  ]
+}

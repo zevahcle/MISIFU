@@ -1,0 +1,78 @@
+{
+  "data": "data/glove-200-angular.hdf5",
+  "normalize": true,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s_max": 128,
+  "checkpoints": [
+    16,
+    32,
+    48,
+    64,
+    96,
+    128
+  ],
+  "C": 10000,
+  "scoring": "idf",
+  "stab_k": 10,
+  "patience": 1,
+  "tol": 2,
+  "nq": 5000,
+  "k": 10,
+  "seed": 1,
+  "tag": "glove",
+  "n": 1183514,
+  "fixed": {
+    "16": {
+      "recall": 0.8031,
+      "merge_ms": 0.6472,
+      "verify_ms": 0.3999,
+      "postings_per_q": 153252.0
+    },
+    "32": {
+      "recall": 0.8477,
+      "merge_ms": 1.0449,
+      "verify_ms": 0.3975,
+      "postings_per_q": 305384.0
+    },
+    "48": {
+      "recall": 0.8682,
+      "merge_ms": 1.4087,
+      "verify_ms": 0.3891,
+      "postings_per_q": 450848.0
+    },
+    "64": {
+      "recall": 0.8807,
+      "merge_ms": 1.7484,
+      "verify_ms": 0.4061,
+      "postings_per_q": 592317.0
+    },
+    "96": {
+      "recall": 0.897,
+      "merge_ms": 2.3123,
+      "verify_ms": 0.4007,
+      "postings_per_q": 860601.0
+    },
+    "128": {
+      "recall": 0.9059,
+      "merge_ms": 2.7842,
+      "verify_ms": 0.4016,
+      "postings_per_q": 1118366.0
+    }
+  },
+  "adaptive": {
+    "recall": 0.9032,
+    "match_full": 0.9558,
+    "stop_dist": {
+      "16": 0,
+      "32": 101,
+      "48": 385,
+      "64": 584,
+      "96": 281,
+      "128": 3649
+    },
+    "posting_frac": 0.8715,
+    "proj_ms": 2.8973,
+    "oracle_ms": 1.7928
+  }
+}

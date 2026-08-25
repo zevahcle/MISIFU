@@ -1,0 +1,35 @@
+{
+  "data": "data/glove-200-angular.hdf5",
+  "normalize": true,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s_max": 128,
+  "checkpoints": [
+    16,
+    32,
+    48,
+    64,
+    96,
+    128
+  ],
+  "C": 10000,
+  "scoring": "idf",
+  "patience": 1,
+  "nq": 2000,
+  "k": 10,
+  "seed": 1,
+  "tag": "glove",
+  "recall": 0.8923,
+  "match_full": 0.822,
+  "stop_dist": {
+    "16": 0,
+    "32": 1082,
+    "48": 251,
+    "64": 155,
+    "96": 88,
+    "128": 424
+  },
+  "mean_verified": 17143.8545,
+  "proj_ms": 2.5867,
+  "full_ms": 3.8906
+}

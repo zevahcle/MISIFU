@@ -1,0 +1,67 @@
+{
+  "stats": {
+    "dataset": "glove-hr",
+    "normalize": true,
+    "n": 1183514,
+    "dim": 200,
+    "m": 23670,
+    "alpha": 0.02,
+    "k_b": 64,
+    "rho": 3200.0,
+    "seed": 1,
+    "inner": "graft",
+    "cap": 0,
+    "build_s": 124.97,
+    "postings": 75744896,
+    "list_mean": 3200.0,
+    "list_p50": 2156.0,
+    "list_p99": 18753.150000000085,
+    "list_max": 154050.0,
+    "skew_max_over_mean": 48.1,
+    "git": "d506d71"
+  },
+  "rows": [
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 10000,
+      "recall": 0.9084,
+      "ms_per_query": 54.11
+    },
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 20000,
+      "recall": 0.9404,
+      "ms_per_query": 54.11
+    },
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 50000,
+      "recall": 0.9718,
+      "ms_per_query": 54.11
+    },
+    {
+      "scoring": "idf",
+      "k_s": 256,
+      "C": 10000,
+      "recall": 0.9238,
+      "ms_per_query": 71.76
+    },
+    {
+      "scoring": "idf",
+      "k_s": 256,
+      "C": 20000,
+      "recall": 0.9576,
+      "ms_per_query": 71.76
+    },
+    {
+      "scoring": "idf",
+      "k_s": 256,
+      "C": 50000,
+      "recall": 0.9818,
+      "ms_per_query": 71.76
+    }
+  ]
+}

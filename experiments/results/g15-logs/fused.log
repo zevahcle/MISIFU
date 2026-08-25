@@ -1,0 +1,2 @@
+parity vs CPU pipeline: top-10 agreement 0.9990
+FUSED GPU: recall@10=0.9932  214 qps  (4.68 ms/q)

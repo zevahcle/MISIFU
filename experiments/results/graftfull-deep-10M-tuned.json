@@ -1,0 +1,61 @@
+{
+  "x": "deep-10M.X.npy",
+  "q": "deep-10M.Q.npy",
+  "gold": "deep-10M.gold.npy",
+  "k": 10,
+  "T": 8,
+  "harvest": 200,
+  "harvest_cap": 64,
+  "patience": 0,
+  "seed": 42,
+  "threads": 0,
+  "ef": [
+    20,
+    50,
+    100,
+    200,
+    400,
+    800
+  ],
+  "tag": "deep-10M-tuned",
+  "n": 10000000,
+  "build_s": 635.0,
+  "rows": [
+    {
+      "ef": 20,
+      "recall": 0.7757,
+      "qps": 21270.0,
+      "ms_per_query": 0.047
+    },
+    {
+      "ef": 50,
+      "recall": 0.901,
+      "qps": 18881.5,
+      "ms_per_query": 0.053
+    },
+    {
+      "ef": 100,
+      "recall": 0.9546,
+      "qps": 15319.9,
+      "ms_per_query": 0.065
+    },
+    {
+      "ef": 200,
+      "recall": 0.9816,
+      "qps": 11259.9,
+      "ms_per_query": 0.089
+    },
+    {
+      "ef": 400,
+      "recall": 0.993,
+      "qps": 7586.6,
+      "ms_per_query": 0.132
+    },
+    {
+      "ef": 800,
+      "recall": 0.9974,
+      "qps": 4587.9,
+      "ms_per_query": 0.218
+    }
+  ]
+}

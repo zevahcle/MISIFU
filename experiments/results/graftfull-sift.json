@@ -1,0 +1,55 @@
+{
+  "data": "data/sift-128-euclidean.hdf5",
+  "normalize": false,
+  "nq": 10000,
+  "k": 10,
+  "ef": [
+    20,
+    50,
+    100,
+    200,
+    400,
+    800
+  ],
+  "seed": 42,
+  "n": 1000000,
+  "build_s": 111.1,
+  "rows": [
+    {
+      "ef": 20,
+      "recall": 0.8692,
+      "qps": 128295.3,
+      "ms_per_query": 0.008
+    },
+    {
+      "ef": 50,
+      "recall": 0.966,
+      "qps": 72823.4,
+      "ms_per_query": 0.014
+    },
+    {
+      "ef": 100,
+      "recall": 0.9916,
+      "qps": 42221.7,
+      "ms_per_query": 0.024
+    },
+    {
+      "ef": 200,
+      "recall": 0.9979,
+      "qps": 22795.8,
+      "ms_per_query": 0.044
+    },
+    {
+      "ef": 400,
+      "recall": 0.9992,
+      "qps": 12253.2,
+      "ms_per_query": 0.082
+    },
+    {
+      "ef": 800,
+      "recall": 0.9993,
+      "qps": 6337.6,
+      "ms_per_query": 0.158
+    }
+  ]
+}

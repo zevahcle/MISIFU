@@ -1,0 +1,30 @@
+{
+  "data": "data/glove-200-angular.hdf5",
+  "x": null,
+  "q": null,
+  "gold": null,
+  "normalize": true,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 128,
+  "C": 20000,
+  "scoring": "idf",
+  "nq": 2000,
+  "tag": "glove",
+  "n": 1183514,
+  "d": 200,
+  "m": 23670,
+  "t_inner": 0.10160704154986888,
+  "t_merge": 1.9694741249550134,
+  "t_accum": 1.6728829789208248,
+  "t_verify": 0.5526403960539028,
+  "mem": {
+    "postings_ids": 302979584,
+    "postings_ranks": 75744896,
+    "offsets": 189368,
+    "forward_sigs": 302979584,
+    "sample_vectors": 18936000,
+    "scoreboard_per_thread": 4734056,
+    "vectors_full": 946811200
+  }
+}

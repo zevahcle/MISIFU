@@ -1,0 +1,6 @@
+HARD MIPS: norms x lognormal(0,0.5); norm ratio p99/p1 = 10.2
+reduction applied: augmented dim 97
+MIPS gt done
+signatures in 531s
+inverted built; skew max/mean = 37.0
+MIPS-MISI: recall@10 = 0.9907   (0.9 ms/q, CPU verify)

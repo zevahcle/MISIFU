@@ -1,0 +1,14 @@
+.venv/
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.so
+.DS_Store
+.pytest_cache/
+data/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk

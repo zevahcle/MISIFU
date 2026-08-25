@@ -1,0 +1,60 @@
+{
+  "data": "data/glove-200-angular.hdf5",
+  "normalize": true,
+  "alpha": 0.02,
+  "k_b": 64,
+  "nq": 10000,
+  "k": 10,
+  "seed": 1,
+  "points": [
+    "64:5000:idf",
+    "128:10000:idf",
+    "128:20000:idf",
+    "256:20000:idf",
+    "256:50000:idf"
+  ],
+  "n": 1183514,
+  "build_s": 114.0,
+  "rows": [
+    {
+      "k_s": 64,
+      "C": 5000,
+      "scoring": "idf",
+      "recall": 0.8381,
+      "qps": 543.2,
+      "ms_per_query": 1.841
+    },
+    {
+      "k_s": 128,
+      "C": 10000,
+      "scoring": "idf",
+      "recall": 0.9055,
+      "qps": 325.4,
+      "ms_per_query": 3.074
+    },
+    {
+      "k_s": 128,
+      "C": 20000,
+      "scoring": "idf",
+      "recall": 0.9392,
+      "qps": 280.7,
+      "ms_per_query": 3.563
+    },
+    {
+      "k_s": 256,
+      "C": 20000,
+      "scoring": "idf",
+      "recall": 0.9543,
+      "qps": 200.2,
+      "ms_per_query": 4.995
+    },
+    {
+      "k_s": 256,
+      "C": 50000,
+      "scoring": "idf",
+      "recall": 0.9803,
+      "qps": 151.4,
+      "ms_per_query": 6.606
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "stats": {
+    "dataset": "glove",
+    "normalize": true,
+    "n": 1183514,
+    "dim": 200,
+    "m": 11835,
+    "alpha": 0.01,
+    "k_b": 32,
+    "rho": 3200.0,
+    "seed": 1,
+    "inner": "brute",
+    "cap": 0,
+    "build_s": 139.57,
+    "postings": 37872448,
+    "list_mean": 3200.0,
+    "list_p50": 2175.0,
+    "list_p99": 18529.679999999993,
+    "list_max": 155142.0,
+    "skew_max_over_mean": 48.5,
+    "git": "a6d519b"
+  },
+  "rows": [
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 1000,
+      "recall": 0.634,
+      "ms_per_query": 15.57
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.7926,
+      "ms_per_query": 15.57
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.8446,
+      "ms_per_query": 15.57
+    }
+  ]
+}

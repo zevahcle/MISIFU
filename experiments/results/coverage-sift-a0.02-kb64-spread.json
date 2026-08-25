@@ -1,0 +1,52 @@
+{
+  "data": "data/sift-128-euclidean.hdf5",
+  "normalize": false,
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 64,
+  "C": [
+    2000,
+    5000
+  ],
+  "scoring": "count",
+  "nq": 1000,
+  "iters": 2,
+  "delta": 0.15,
+  "direction": "spread",
+  "seed": 1,
+  "rows": [
+    {
+      "iter": 0,
+      "mean": 3200.0,
+      "cv": 0.84,
+      "p99_over_mean": 4.0,
+      "max_over_mean": 7.8,
+      "recall": {
+        "2000": 0.9803,
+        "5000": 0.9947
+      }
+    },
+    {
+      "iter": 1,
+      "mean": 3200.0,
+      "cv": 0.87,
+      "p99_over_mean": 4.1,
+      "max_over_mean": 6.7,
+      "recall": {
+        "2000": 0.9894,
+        "5000": 0.9978
+      }
+    },
+    {
+      "iter": 2,
+      "mean": 3200.0,
+      "cv": 0.92,
+      "p99_over_mean": 4.0,
+      "max_over_mean": 10.2,
+      "recall": {
+        "2000": 0.9917,
+        "5000": 0.9978
+      }
+    }
+  ]
+}

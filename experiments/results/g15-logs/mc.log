@@ -1,0 +1,5 @@
+gt done
+iter 0: skew max/mean=535.5 cv=9.14  recall@10=0.2824  (642s)
+iter 1: skew max/mean=655.8 cv=9.47  recall@10=0.2788  (659s)
+iter 2: skew max/mean=596.2 cv=10.99  recall@10=0.2730  (690s)
+iter 3: skew max/mean=527.8 cv=10.82  recall@10=0.2680  (679s)

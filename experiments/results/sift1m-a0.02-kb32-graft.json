@@ -1,0 +1,148 @@
+{
+  "stats": {
+    "n": 1000000,
+    "dim": 128,
+    "m": 20000,
+    "alpha": 0.02,
+    "k_b": 32,
+    "rho": 1600.0,
+    "seed": 1,
+    "inner": "graft",
+    "build_s": 7.86,
+    "postings": 32000000,
+    "list_mean": 1600.0,
+    "list_p50": 1226.0,
+    "list_p99": 6580.079999999987,
+    "list_max": 13126.0,
+    "skew_max_over_mean": 8.2,
+    "git": "b0a9432"
+  },
+  "rows": [
+    {
+      "scoring": "count",
+      "k_s": 32,
+      "C": 1000,
+      "recall": 0.919,
+      "ms_per_query": 4.4
+    },
+    {
+      "scoring": "count",
+      "k_s": 32,
+      "C": 5000,
+      "recall": 0.9862,
+      "ms_per_query": 4.4
+    },
+    {
+      "scoring": "count",
+      "k_s": 32,
+      "C": 10000,
+      "recall": 0.9939,
+      "ms_per_query": 4.4
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 1000,
+      "recall": 0.9421,
+      "ms_per_query": 6.18
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.9924,
+      "ms_per_query": 6.18
+    },
+    {
+      "scoring": "count",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.9963,
+      "ms_per_query": 6.18
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 1000,
+      "recall": 0.9431,
+      "ms_per_query": 9.22
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 5000,
+      "recall": 0.9949,
+      "ms_per_query": 9.22
+    },
+    {
+      "scoring": "count",
+      "k_s": 128,
+      "C": 10000,
+      "recall": 0.9974,
+      "ms_per_query": 9.22
+    },
+    {
+      "scoring": "idf",
+      "k_s": 32,
+      "C": 1000,
+      "recall": 0.9183,
+      "ms_per_query": 4.63
+    },
+    {
+      "scoring": "idf",
+      "k_s": 32,
+      "C": 5000,
+      "recall": 0.9861,
+      "ms_per_query": 4.63
+    },
+    {
+      "scoring": "idf",
+      "k_s": 32,
+      "C": 10000,
+      "recall": 0.9937,
+      "ms_per_query": 4.63
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 1000,
+      "recall": 0.9439,
+      "ms_per_query": 6.49
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 5000,
+      "recall": 0.9922,
+      "ms_per_query": 6.49
+    },
+    {
+      "scoring": "idf",
+      "k_s": 64,
+      "C": 10000,
+      "recall": 0.9966,
+      "ms_per_query": 6.49
+    },
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 1000,
+      "recall": 0.945,
+      "ms_per_query": 9.74
+    },
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 5000,
+      "recall": 0.9951,
+      "ms_per_query": 9.74
+    },
+    {
+      "scoring": "idf",
+      "k_s": 128,
+      "C": 10000,
+      "recall": 0.998,
+      "ms_per_query": 9.74
+    }
+  ]
+}
