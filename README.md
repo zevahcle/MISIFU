@@ -2,6 +2,10 @@
 
 [![tests](https://github.com/zevahcle/MISIFU/actions/workflows/ci.yml/badge.svg)](https://github.com/zevahcle/MISIFU/actions)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![arXiv](https://img.shields.io/badge/arXiv-2608.27422-b31b1b.svg)](https://arxiv.org/abs/2608.27422)
+
+**Paper:** E. Chávez, *misi: a Metric Inverted Sample Index*,
+[arXiv:2608.27422](https://arxiv.org/abs/2608.27422) \[cs.IR\], 2026.
 
 Similarity search that indexes **the company an object keeps**.
 
@@ -399,3 +403,17 @@ python experiments/run_coverage.py --data sift-128-euclidean.hdf5 \
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Citing
+
+```bibtex
+@misc{chavez2026misi,
+  title         = {misi: a Metric Inverted Sample Index},
+  author        = {Ch\'avez, Edgar},
+  year          = {2026},
+  eprint        = {2608.27422},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.IR},
+  url           = {https://arxiv.org/abs/2608.27422}
+}
+```
