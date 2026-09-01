@@ -134,9 +134,14 @@ class MISIFU:
         q = np.ascontiguousarray(q, dtype=np.float32).reshape(1, -1)
         terms, _ = self.inner.search(q, k_s or self.k_b)  # k_s: query-time recall knob
         if patience is None:                              # native single-query path
-            flat, off = self._inv.batch_merge(
-                np.ascontiguousarray(terms, np.uint32), C, scoring,
-                self.n_threads)
+            if getattr(self, "residency", "ram") == "disk":
+                flat, off = self._inv.batch_merge_radix(
+                    np.ascontiguousarray(terms, np.uint32), C, scoring,
+                    self.n_threads, 0)
+            else:
+                flat, off = self._inv.batch_merge(
+                    np.ascontiguousarray(terms, np.uint32), C, scoring,
+                    self.n_threads)
             ids, d = _misifu.verify_topk(self._X, q, flat, off, k,
                                          self.n_threads)
             keep = ids[0] != np.iinfo(np.uint32).max
@@ -202,10 +207,13 @@ class MISIFU:
             self.last_evals = evals          # per-query evaluations after pruning
             self.last_candidates = np.diff(off)
             return ids, d
-        # The dense scoreboard wins below ~5e7 objects; the radix-
-        # partitioned merge (L2-resident slices, n-independent state) wins above.
-        if (self._X.shape[0] >= 50_000_000 and scoring in ("count", "idf")
-                and not use_obj_weight):
+        # The dense scoreboard wins below ~5e7 objects; the radix-partitioned
+        # merge (L2-resident slices, n-independent state) wins above — and is
+        # mandatory in disk residency, where an O(n) scoreboard would defeat
+        # the resident-set bound.
+        if ((self._X.shape[0] >= 50_000_000
+             or getattr(self, "residency", "ram") == "disk")
+                and scoring in ("count", "idf") and not use_obj_weight):
             flat, off = self._inv.batch_merge_radix(
                 terms, C, scoring, self.n_threads, max_rank)
         else:
@@ -241,10 +249,17 @@ class MISIFU:
         return d
 
     @classmethod
-    def load(cls, directory, X, inner="graft", n_threads=0, inner_params=None):
+    def load(cls, directory, X, inner="graft", n_threads=0, inner_params=None,
+             residency="ram"):
         """Load an artifact and attach the dataset X (memmap acceptable for
         verification-only access). The inner index is rebuilt from the sample
-        (seconds to minutes; deterministic given the artifact's seed)."""
+        (seconds to minutes; deterministic given the artifact's seed).
+
+        residency="disk": postings are mmap-ed read-only instead of loaded,
+        signatures stay a memmap, and queries route through the
+        O(k_s*rho)-transient radix merge — resident state is the sample
+        vectors + inner index + offset table. Serve with X as a np.memmap
+        and an enforced cgroup memory limit for an honest measurement."""
         d = pathlib.Path(directory)
         meta = json.loads((d / "meta.json").read_text())
         self = cls(alpha=meta["alpha"], k_b=meta["k_b"], inner=inner,
@@ -254,9 +269,17 @@ class MISIFU:
         if X.shape[0] != meta["n"] or X.shape[1] != meta["d"]:
             raise ValueError(f"dataset mismatch: artifact expects "
                              f"{meta['n']}x{meta['d']}, got {X.shape}")
+        self.residency = residency
         self.sample_idx = np.load(d / "sample_idx.npy")
-        self.signatures = np.load(d / "signatures.npy")
-        self._inv.load(str(d / "postings.misi"))
+        if residency == "disk":
+            self.signatures = np.load(d / "signatures.npy", mmap_mode="r")
+            self._inv.load_mmap(str(d / "postings.misi"))
+        elif residency == "ram":
+            self.signatures = np.load(d / "signatures.npy")
+            self._inv.load(str(d / "postings.misi"))
+        else:
+            raise ValueError(f"residency must be 'ram' or 'disk', "
+                             f"got {residency!r}")
         self.inner.build(X[self.sample_idx])
         self._ll = np.asarray(self._inv.list_lengths(), dtype=np.float64)
         self._X = X

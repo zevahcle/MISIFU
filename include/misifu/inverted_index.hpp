@@ -7,6 +7,10 @@
 
 #include "parallel.hpp"
 #include <cmath>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -32,6 +36,10 @@ enum class Scoring : uint8_t { Count = 0, Idf = 1, Rank = 2, RankIdf = 3, RankSo
 // are sorted by (rank, id) after the parallel scatter.
 class InvertedIndex {
  public:
+  InvertedIndex() = default;
+  InvertedIndex(const InvertedIndex&) = delete;
+  InvertedIndex& operator=(const InvertedIndex&) = delete;
+  ~InvertedIndex() { reset_map(); }
   // signatures: row-major n x k_b, entries are sample positions in [0, m).
   // cap: max posting-list length; 0 = uncapped. Overlong lists keep the
   // lowest-rank (closest) postings — hub/skew mitigation designed in from day
@@ -39,6 +47,7 @@ class InvertedIndex {
   // temp buffer; fine to ~10^8 objects, revisit for 10^9 (streaming scatter).
   void build(const uint32_t* signatures, uint64_t n, uint32_t k_b, uint32_t m,
              uint32_t cap = 0, unsigned n_threads = 0) {
+    reset_map();
     if (k_b == 0 || k_b > 256) throw std::invalid_argument("k_b must be in [1,256]");
     if (m == 0) throw std::invalid_argument("m must be positive");
     n_ = n; k_b_ = k_b; m_ = m;
@@ -128,7 +137,7 @@ class InvertedIndex {
       uint32_t wb;
       std::memcpy(&wb, &w, sizeof wb);
       for (uint64_t i = offsets_[terms[t]]; i < offsets_[terms[t] + 1]; ++i)
-        buf.push_back((uint64_t(ids_[i]) << 32) | wb);
+        buf.push_back((uint64_t(idsp()[i]) << 32) | wb);
     }
     std::sort(buf.begin(), buf.end());
     std::vector<std::pair<float, uint32_t>> cand;  // (score, id)
@@ -207,13 +216,13 @@ class InvertedIndex {
           if (soft_mode && e > b)
             w_idf = float(std::log1p(double(n_) / double(e - b)));
           for (uint64_t i = b; i < e; ++i) {
-            uint8_t r_o = ranks_[i];
+            uint8_t r_o = ranksp()[i];
             if (max_rank && r_o >= max_rank) break;  // rank-sorted: safe early exit
-            if (i + 16 < e) __builtin_prefetch(&score[ids_[i + 16]], 1, 1);
+            if (i + 16 < e) __builtin_prefetch(&score[idsp()[i + 16]], 1, 1);
             float w = w_idf;
             if (rank_mode) w *= 1.0f / (1.0f + float(t) + float(r_o));
             if (soft_mode) w *= 16.0f / (16.0f + float(t) + float(r_o));
-            uint32_t id = ids_[i];
+            uint32_t id = idsp()[i];
             if (score[id] == 0.f) {
               touched.push_back(id);
               if (bounds) lb[id] = 0.f;
@@ -223,7 +232,7 @@ class InvertedIndex {
             score[id] += w;
             if (bounds) {
               float dq = qdist[qi * k_s + t];
-              float b_lo = lo_tab_[qd_[i]], b_hi = hi_tab_[qd_[i]];
+              float b_lo = lo_tab_[qdp()[i]], b_hi = hi_tab_[qdp()[i]];
               float l = dq - b_hi;               // d(q,o) >= d(q,s) - d(s,o)_hi
               float l2 = b_lo - dq;              // d(q,o) >= d(s,o)_lo - d(q,s)
               if (l2 > l) l = l2;
@@ -316,7 +325,7 @@ class InvertedIndex {
         }
     });
   }
-  bool has_distances() const { return !qd_.empty(); }
+  bool has_distances() const { return qdv_ != nullptr || !qd_.empty(); }
 
   // External (low-memory) build. Signatures are streamed from a
   // raw file (n x k_b uint32, row-major); postings pass through B term-range
@@ -333,6 +342,7 @@ class InvertedIndex {
                       uint64_t bucket_bytes = 1ull << 30,
                       uint64_t skip_bytes = 0,
                       const std::string& out_path = "") {
+    reset_map();
     if (k_b == 0 || k_b > 256) throw std::invalid_argument("k_b must be in [1,256]");
     n_ = n; k_b_ = k_b; m_ = m;
     FILE* sf = std::fopen(sig_path.c_str(), "rb");
@@ -519,7 +529,7 @@ class InvertedIndex {
       std::vector<uint32_t> buf;
       for (uint64_t j = b0; j < e0; ++j) {
         uint64_t lb = offsets_[j], le = offsets_[j + 1];
-        buf.assign(ids_.begin() + lb, ids_.begin() + le);
+        buf.assign(idsp() + lb, idsp() + le);
         std::sort(buf.begin(), buf.end());
         uint64_t runs = 0;
         for (uint64_t i = 0; i < buf.size();) {
@@ -543,7 +553,7 @@ class InvertedIndex {
       std::vector<uint32_t> buf;
       for (uint64_t j = b0; j < e0; ++j) {
         uint64_t lb = offsets_[j], le = offsets_[j + 1];
-        buf.assign(ids_.begin() + lb, ids_.begin() + le);
+        buf.assign(idsp() + lb, idsp() + le);
         std::sort(buf.begin(), buf.end());
         uint64_t w = coarse_off_[j];
         for (uint64_t i = 0; i < buf.size();) {
@@ -709,8 +719,8 @@ class InvertedIndex {
           uint32_t wb;
           std::memcpy(&wb, &w, sizeof wb);
           for (uint64_t i = b; i < e; ++i) {
-            if (max_rank && ranks_[i] >= max_rank) break;
-            buf.push_back((uint64_t(ids_[i]) << 32) | wb);
+            if (max_rank && ranksp()[i] >= max_rank) break;
+            buf.push_back((uint64_t(idsp()[i]) << 32) | wb);
           }
         }
         // partition by bucket (single counting pass + scatter)
@@ -814,8 +824,8 @@ class InvertedIndex {
           float w = wlist[t];
           uint64_t b = offsets_[s], e = offsets_[s + 1];
           for (uint64_t i = b; i < e; ++i) {
-            if (max_rank && ranks_[i] >= max_rank) break;
-            uint32_t id = ids_[i];
+            if (max_rank && ranksp()[i] >= max_rank) break;
+            uint32_t id = idsp()[i];
             sk1[h1(id)] += w;
             sk2[h2(id)] += w;
           }
@@ -849,8 +859,8 @@ class InvertedIndex {
           uint32_t s = qt[t];
           uint64_t b = offsets_[s], e = offsets_[s + 1];
           for (uint64_t i = b; i < e; ++i) {
-            if (max_rank && ranks_[i] >= max_rank) break;
-            uint32_t id = ids_[i];
+            if (max_rank && ranksp()[i] >= max_rank) break;
+            uint32_t id = idsp()[i];
             float est = std::min(sk1[h1(id)], sk2[h2(id)]);
             if (est < tau) continue;
             uint32_t h = (id * 2654435761u) & (scap - 1);
@@ -956,9 +966,9 @@ class InvertedIndex {
           uint32_t s = qt[order[t]];
           uint64_t b = offsets_[s], e = offsets_[s + 1];
           if (gen_rank > 0)  // rank-prefix: lists sorted by (rank, id)
-            e = b + (std::upper_bound(ranks_.begin() + b, ranks_.begin() + e,
+            e = b + (std::upper_bound(ranksp() + b, ranksp() + e,
                                       uint8_t(gen_rank - 1)) -
-                     (ranks_.begin() + b));
+                     (ranksp() + b));
           ranges[t] = {b, e};
           gen_total += e - b;
         }
@@ -968,7 +978,7 @@ class InvertedIndex {
         cand.clear();
         for (uint32_t t = 0; t < R; ++t) {
           for (uint64_t i = ranges[t].first; i < ranges[t].second; ++i) {
-            uint32_t id = ids_[i];
+            uint32_t id = idsp()[i];
             uint32_t h = (id * 2654435761u) & (ccap - 1);
             while (cset[h] != uint32_t(-1) && cset[h] != id) h = (h + 1) & (ccap - 1);
             if (cset[h] == uint32_t(-1)) {
@@ -1023,12 +1033,15 @@ class InvertedIndex {
     if (s >= m_) throw std::invalid_argument("term out of range [0, m)");
     uint64_t b = offsets_[s];
     uint64_t len = std::min<uint64_t>(L, offsets_[s + 1] - b);
-    return std::vector<uint32_t>(ids_.begin() + b, ids_.begin() + b + len);
+    return std::vector<uint32_t>(idsp() + b, idsp() + b + len);
   }
 
   // Persistence: plain binary dump (magic, version, dims, arrays). The
   // structure is position-independent arrays, so save/load is a byte copy.
   void save(const std::string& path) const {
+    if (idsv_ && ids_.empty())
+      throw std::runtime_error("save() on an mmap-loaded index: the file it "
+                               "was loaded from IS the artifact");
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) throw std::runtime_error("cannot open for write: " + path);
     const uint64_t magic = 0x4D495349464C4531ull;  // "MISIFLE1"
@@ -1048,6 +1061,7 @@ class InvertedIndex {
   }
 
   void load(const std::string& path) {
+    reset_map();
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) throw std::runtime_error("cannot open for read: " + path);
     auto R = [&](void* ptr, size_t sz) {
@@ -1083,6 +1097,59 @@ class InvertedIndex {
     std::fclose(f);
   }
 
+  // Disk-resident load: map the artifact read-only and serve postings from
+  // the mapping. Resident by construction: the offset table (copied) and
+  // whatever posting pages the page cache retains --- which an enclosing
+  // cgroup memory limit bounds. Queries must use the O(k_s rho)-transient
+  // merges (radix/gen); the dense scoreboard is the caller's to avoid.
+  void load_mmap(const std::string& path) {
+    reset_map();
+    int fd = ::open(path.c_str(), O_RDONLY);
+    if (fd < 0) throw std::runtime_error("cannot open for read: " + path);
+    struct stat st;
+    if (::fstat(fd, &st) != 0) { ::close(fd); throw std::runtime_error("fstat: " + path); }
+    void* base = ::mmap(nullptr, size_t(st.st_size), PROT_READ, MAP_SHARED, fd, 0);
+    ::close(fd);
+    if (base == MAP_FAILED) throw std::runtime_error("mmap failed: " + path);
+    const uint8_t* p = static_cast<const uint8_t*>(base);
+    uint64_t magic = 0, has_qd = 0;
+    std::memcpy(&magic, p, 8);
+    if (magic != 0x4D495349464C4531ull) {
+      ::munmap(base, size_t(st.st_size));
+      throw std::runtime_error("bad magic: not a MISI index file");
+    }
+    std::memcpy(&n_, p + 8, 8);
+    std::memcpy(&k_b_, p + 16, 4);
+    std::memcpy(&m_, p + 20, 4);
+    std::memcpy(&has_qd, p + 24, 8);
+    const uint64_t* offs = reinterpret_cast<const uint64_t*>(p + 32);
+    offsets_.assign(offs, offs + uint64_t(m_) + 1);      // resident, small
+    const uint64_t P = offsets_[m_];
+    size_t pos = 32 + (uint64_t(m_) + 1) * 8;
+    idsv_ = reinterpret_cast<const uint32_t*>(p + pos);  pos += P * 4;
+    ranksv_ = p + pos;                                   pos += P;
+    ids_.clear(); ids_.shrink_to_fit();
+    ranks_.clear(); ranks_.shrink_to_fit();
+    qd_.clear(); qd_.shrink_to_fit();
+    qdv_ = nullptr;
+    if (has_qd) {
+      std::memcpy(&qlo_, p + pos, 8);  pos += 8;
+      std::memcpy(&qstep_, p + pos, 8); pos += 8;
+      qdv_ = p + pos;                  pos += P;
+      for (int b = 0; b < 256; ++b) {
+        lo_tab_[b] = b == 0 ? 0.f : float(qlo_ * std::exp(qstep_ * (b - 1)));
+        hi_tab_[b] = b == 0 ? 0.f : float(qlo_ * std::exp(qstep_ * b));
+      }
+      hi_tab_[255] = std::numeric_limits<float>::max();
+    }
+    if (pos > size_t(st.st_size)) {
+      reset_map();
+      ::munmap(base, size_t(st.st_size));
+      throw std::runtime_error("truncated index file: " + path);
+    }
+    map_base_ = base; map_len_ = size_t(st.st_size);
+  }
+
   uint64_t db_size() const { return n_; }
   uint32_t vocab_size() const { return m_; }
   uint32_t k_build() const { return k_b_; }
@@ -1095,12 +1162,29 @@ class InvertedIndex {
   }
 
  private:
+  const uint32_t* idsp() const { return idsv_ ? idsv_ : ids_.data(); }
+  const uint8_t* ranksp() const { return ranksv_ ? ranksv_ : ranks_.data(); }
+  const uint8_t* qdp() const { return qdv_ ? qdv_ : qd_.data(); }
+  void reset_map() {
+    if (map_base_) { ::munmap(map_base_, map_len_); map_base_ = nullptr; }
+    map_len_ = 0; idsv_ = nullptr; ranksv_ = nullptr; qdv_ = nullptr;
+  }
+
   uint64_t n_ = 0;
   uint32_t k_b_ = 0, m_ = 0;
   std::vector<uint64_t> offsets_;  // m+1
   std::vector<uint32_t> ids_;      // posting object ids
   std::vector<uint8_t> ranks_;     // posting ranks (k_b <= 256)
   std::vector<uint8_t> qd_;        // quantized d(o,s) per posting (optional)
+  // Read views: query paths go through idsp()/ranksp()/qdp(), which point at
+  // the vectors above, or at a read-only file mapping after load_mmap() ---
+  // the disk-resident serving mode (postings stay on disk; the page cache,
+  // bounded by the serving cgroup, is the only RAM they use).
+  const uint32_t* idsv_ = nullptr;
+  const uint8_t* ranksv_ = nullptr;
+  const uint8_t* qdv_ = nullptr;
+  void* map_base_ = nullptr;       // mmap owner; munmap in dtor / reset_map
+  size_t map_len_ = 0;
   unsigned strat_bits_ = 0;        // stratified counting (optional)
   unsigned strat_shift_ = 0;
   std::vector<uint16_t> fine_q_;   // id-sorted posting REMAINDERS (quotiented)

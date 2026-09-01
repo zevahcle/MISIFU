@@ -248,3 +248,144 @@ def test_factory_build_equals_load(tmp_path, gaussian_setup):
     ia, _ = ref.batch_query(Q[:30], k=10, C=1000, scoring="count")
     ib, _ = served.batch_query(Q[:30], k=10, C=1000, scoring="count")
     assert np.array_equal(ia, ib)
+
+
+def test_disk_residency_parity(tmp_path):
+    """load_mmap + radix merge returns exactly what the in-RAM index returns,
+    across scorings and max_rank; save() on an mmap-loaded index refuses."""
+    rng = np.random.default_rng(3)
+    X = rng.standard_normal((20000, 16)).astype(np.float32)
+    Q = X[:64].copy()
+    idx = MISIFU(alpha=0.02, k_b=16, inner="brute", seed=7).fit(X)
+    art = idx.save(tmp_path / "art")
+    ram = MISIFU.load(art, X, inner="brute")
+    disk = MISIFU.load(art, X, inner="brute", residency="disk")
+    for scoring in ("count", "idf"):
+        i1, d1 = ram.batch_query(Q, k=10, C=500, scoring=scoring)
+        i2, d2 = disk.batch_query(Q, k=10, C=500, scoring=scoring)
+        assert np.array_equal(i1, i2)
+        assert np.allclose(d1, d2)
+    i1, _ = ram.batch_query(Q, k=10, C=500, scoring="idf", max_rank=8)
+    i2, _ = disk.batch_query(Q, k=10, C=500, scoring="idf", max_rank=8)
+    assert np.array_equal(i1, i2)
+    assert np.array_equal(ram._inv.list_prefix(3, 50),
+                          disk._inv.list_prefix(3, 50))
+    with pytest.raises(RuntimeError):
+        disk._inv.save(str(tmp_path / "nope"))
+
+
+def test_disk_residency_single_query_parity(tmp_path):
+    """The single-query path in disk mode (radix route) matches RAM mode."""
+    rng = np.random.default_rng(5)
+    X = rng.standard_normal((20000, 16)).astype(np.float32)
+    idx = MISIFU(alpha=0.02, k_b=16, inner="brute", seed=7).fit(X)
+    art = idx.save(tmp_path / "art")
+    ram = MISIFU.load(art, X, inner="brute")
+    disk = MISIFU.load(art, X, inner="brute", residency="disk")
+    for qi in (0, 5, 17):
+        i1, d1 = ram.query(X[qi], k=10, C=500, scoring="idf")
+        i2, d2 = disk.query(X[qi], k=10, C=500, scoring="idf")
+        assert np.array_equal(i1, i2)
+        assert np.allclose(d1, d2)
+
+
+def test_verify_topk_lists_matches_gather_verify():
+    """Fused scan-serve kernel == gather + unique + verify_topk."""
+    rng = np.random.default_rng(5)
+    X = rng.random((5000, 24), np.float32)
+    Q = rng.random((40, 24), np.float32)
+    b, m, ks, k = 4, 100, 16, 10
+    sig = rng.integers(0, m, size=(len(X), b))
+    flat = sig.ravel()
+    order = np.argsort(flat, kind="stable")
+    obj = np.repeat(np.arange(len(X), dtype=np.int64), b)[order].astype(
+        np.uint32)
+    starts = np.zeros(m + 1, np.int64)
+    np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+    terms = rng.integers(0, m, size=(len(Q), ks)).astype(np.uint32)
+
+    ids_f, d_f, ev = _misifu.verify_topk_lists(
+        X, Q, obj, starts.astype(np.uint64), terms, k, 2)
+
+    flats, offs = [], [0]
+    for i in range(len(Q)):
+        u = np.unique(np.concatenate(
+            [obj[starts[t]:starts[t + 1]] for t in terms[i]]))
+        flats.append(u)
+        offs.append(offs[-1] + len(u))
+    ids_r, d_r = _misifu.verify_topk(
+        X, Q, np.concatenate(flats).astype(np.uint32),
+        np.array(offs, np.uint64), k, 2)
+    assert (ids_f == ids_r).all()
+    assert (d_f == d_r).all()
+    assert (ev == np.array([len(f) for f in flats])).all()
+
+
+def test_verify_topk_lists_sq_screen_refine():
+    """SQ8 screen + refine: at large R equals the f32 fused path; screen
+    recall degrades gracefully at small R."""
+    rng = np.random.default_rng(6)
+    X = rng.random((5000, 24), np.float32)
+    lo, hi = float(X.min()), float(X.max())
+    scale = (hi - lo) / 255.0
+    C = np.clip(np.round((X - lo) / scale), 0, 255).astype(np.uint8)
+    Q = rng.random((30, 24), np.float32)
+    b, m, ks, k = 4, 100, 16, 10
+    sig = rng.integers(0, m, size=(len(X), b))
+    flat = sig.ravel()
+    order = np.argsort(flat, kind="stable")
+    obj = np.repeat(np.arange(len(X), dtype=np.int64), b)[order].astype(
+        np.uint32)
+    starts = np.zeros(m + 1, np.uint64)
+    np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+    terms = rng.integers(0, m, size=(len(Q), ks)).astype(np.uint32)
+
+    ids_ref, d_ref, _ = _misifu.verify_topk_lists(X, Q, obj, starts, terms,
+                                                  k, 2)
+    ids_big, d_big, ev = _misifu.verify_topk_lists_sq(
+        C, lo, scale, X, Q, obj, starts, terms, k, 1000, 2)
+    # refine is exact -> with a huge R the results coincide
+    assert (ids_big == ids_ref).all()
+    assert (d_big == d_ref).all()
+    ids_r, d_r, _ = _misifu.verify_topk_lists_sq(
+        C, lo, scale, X, Q, obj, starts, terms, k, 50, 2)
+    ok = np.mean([np.isin(ids_ref[i], ids_r[i]).mean()
+                  for i in range(len(Q))])
+    assert ok > 0.95            # tight screen at R=5k on smooth data
+
+
+def test_serve_blocks_sq_matches_ram_path(tmp_path):
+    """Disk block serving == RAM SQ path (dups collapse at refine)."""
+    rng = np.random.default_rng(7)
+    X = rng.random((4000, 24), np.float32)
+    lo, hi = float(X.min()), float(X.max())
+    scale = (hi - lo) / 255.0
+    C = np.clip(np.round((X - lo) / scale), 0, 255).astype(np.uint8)
+    b, m, ks, k, R = 4, 80, 12, 10, 200
+    sig = rng.integers(0, m, size=(len(X), b))
+    flat = sig.ravel()
+    order = np.argsort(flat, kind="stable")
+    obj = np.repeat(np.arange(len(X), dtype=np.int64), b)[order].astype(
+        np.uint32)
+    starts = np.zeros(m + 1, np.uint64)
+    np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+    terms = rng.integers(0, m, size=(20, ks)).astype(np.uint32)
+    Q = rng.random((20, 24), np.float32)
+
+    # blocks file: (u32 id | u8 codes) records in posting order
+    rec = np.zeros((len(obj), 4 + X.shape[1]), np.uint8)
+    rec[:, :4] = obj.view(np.uint8).reshape(-1, 4)
+    rec[:, 4:] = C[obj]
+    bp = tmp_path / "blocks.bin"
+    rec.tofile(bp)
+    xp = tmp_path / "x.bin"
+    X.tofile(xp)
+
+    ids_d, d_d, io = _misifu.serve_blocks_sq(
+        str(bp), starts, int(np.diff(starts.astype(np.int64)).max()),
+        str(xp), 0, lo, scale, X.shape[1], Q, terms, k, 25, len(X), 2)
+    ids_r, d_r, _ = _misifu.verify_topk_lists_sq(
+        C, lo, scale, X, Q, obj, starts, terms, k, 25, 2)
+    assert (ids_d == ids_r).all()
+    assert (d_d == d_r).all()
+    assert (io > 0).all()

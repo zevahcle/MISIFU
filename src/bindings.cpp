@@ -226,6 +226,7 @@ PYBIND11_MODULE(_misifu, mod) {
           py::arg("skip_bytes") = 0, py::arg("out_path") = "")
       .def("save", &InvertedIndex::save, py::arg("path"))
       .def("load", &InvertedIndex::load, py::arg("path"))
+      .def("load_mmap", &InvertedIndex::load_mmap, py::arg("path"))
       .def("build_strata", &InvertedIndex::build_strata, py::arg("bits"))
       .def(
           "batch_merge_strat",
@@ -293,6 +294,132 @@ PYBIND11_MODULE(_misifu, mod) {
       py::arg("X"), py::arg("Q"), py::arg("cand_flat"), py::arg("cand_off"),
       py::arg("k"), py::arg("n_threads") = 0,
       "Threaded exact top-k among per-query candidate slices");
+
+  mod.def(
+      "verify_topk_lists",
+      [](arr<float> X, arr<float> Q, arr<uint32_t> postings,
+         arr<uint64_t> starts, arr<uint32_t> terms, uint32_t k,
+         unsigned n_threads) {
+        auto xb = X.request(), qb = Q.request();
+        auto pb = postings.request(), sb = starts.request(),
+             tb = terms.request();
+        if (xb.ndim != 2 || qb.ndim != 2 || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("X and Q must be 2-d with equal dim");
+        if (tb.ndim != 2) throw std::invalid_argument("terms must be [nq, ks]");
+        uint64_t nq = qb.shape[0];
+        if (uint64_t(tb.shape[0]) != nq)
+          throw std::invalid_argument("terms rows must equal #queries");
+        uint32_t ks = uint32_t(tb.shape[1]);
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto evals = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* ev_ptr = static_cast<uint64_t*>(evals.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_lists(static_cast<const float*>(xb.ptr),
+                                    uint32_t(xb.shape[1]),
+                                    uint64_t(xb.shape[0]),
+                                    static_cast<const float*>(qb.ptr), nq,
+                                    static_cast<const uint32_t*>(pb.ptr),
+                                    static_cast<const uint64_t*>(sb.ptr),
+                                    static_cast<const uint32_t*>(tb.ptr), ks,
+                                    k, ids_ptr, dist_ptr, ev_ptr, n_threads);
+        }
+        return py::make_tuple(ids, dist, evals);
+      },
+      py::arg("X"), py::arg("Q"), py::arg("postings"), py::arg("starts"),
+      py::arg("terms"), py::arg("k"), py::arg("n_threads") = 0,
+      "Fused scan-serve: walk routed posting lists from the CSR, dedupe "
+      "(epoch stamps), exact top-k -- gather+unique+verify in one pass");
+
+  mod.def(
+      "verify_topk_lists_sq",
+      [](arr<uint8_t> C, float lo, float scale, arr<float> X, arr<float> Q,
+         arr<uint32_t> postings, arr<uint64_t> starts, arr<uint32_t> terms,
+         uint32_t k, uint32_t R, unsigned n_threads) {
+        auto cb = C.request(), xb = X.request(), qb = Q.request();
+        auto pb = postings.request(), sb = starts.request(),
+             tb = terms.request();
+        if (cb.ndim != 2 || xb.ndim != 2 || qb.ndim != 2 ||
+            cb.shape[1] != xb.shape[1] || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("C, X, Q must be 2-d with equal dim");
+        if (cb.shape[0] != xb.shape[0])
+          throw std::invalid_argument("C and X must have equal rows");
+        uint64_t nq = qb.shape[0];
+        uint32_t ks = uint32_t(tb.shape[1]);
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto evals = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* ev_ptr = static_cast<uint64_t*>(evals.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_lists_sq(
+              static_cast<const uint8_t*>(cb.ptr), lo, scale,
+              static_cast<const float*>(xb.ptr), uint32_t(xb.shape[1]),
+              uint64_t(xb.shape[0]), static_cast<const float*>(qb.ptr), nq,
+              static_cast<const uint32_t*>(pb.ptr),
+              static_cast<const uint64_t*>(sb.ptr),
+              static_cast<const uint32_t*>(tb.ptr), ks, k, R, ids_ptr,
+              dist_ptr, ev_ptr, n_threads);
+        }
+        return py::make_tuple(ids, dist, evals);
+      },
+      py::arg("C"), py::arg("lo"), py::arg("scale"), py::arg("X"),
+      py::arg("Q"), py::arg("postings"), py::arg("starts"), py::arg("terms"),
+      py::arg("k"), py::arg("R") = 100, py::arg("n_threads") = 0,
+      "SQ8-screened fused scan-serve: u8 global-affine screen keeps top-R, "
+      "full-precision refine returns exact top-k of the survivors");
+
+  mod.def(
+      "serve_blocks_sq",
+      [](const std::string& blocks_path, arr<uint64_t> starts,
+         uint64_t max_list, const std::string& x_path, uint64_t x_hdr,
+         float lo, float scale, uint32_t dim, arr<float> Q,
+         arr<uint32_t> terms, uint32_t k, uint32_t R, uint64_t n_objects,
+         unsigned n_threads) {
+        auto qb = Q.request(), tb = terms.request(), sb = starts.request();
+        if (qb.ndim != 2 || uint32_t(qb.shape[1]) != dim)
+          throw std::invalid_argument("Q must be [nq, dim]");
+        uint64_t nq = qb.shape[0];
+        uint32_t ks = uint32_t(tb.shape[1]);
+        int fdb = open(blocks_path.c_str(), O_RDONLY);
+        if (fdb < 0) throw std::runtime_error("cannot open " + blocks_path);
+        int fdx = open(x_path.c_str(), O_RDONLY);
+        if (fdx < 0) {
+          close(fdb);
+          throw std::runtime_error("cannot open " + x_path);
+        }
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto io = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* io_ptr = static_cast<uint64_t*>(io.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::serve_blocks_sq(fdb,
+                                  static_cast<const uint64_t*>(sb.ptr),
+                                  max_list, fdx, x_hdr, lo, scale, dim,
+                                  static_cast<const float*>(qb.ptr), nq,
+                                  static_cast<const uint32_t*>(tb.ptr), ks,
+                                  k, R, ids_ptr, dist_ptr, io_ptr,
+                                  n_objects, n_threads);
+        }
+        close(fdb);
+        close(fdx);
+        return py::make_tuple(ids, dist, io);
+      },
+      py::arg("blocks_path"), py::arg("starts"), py::arg("max_list"),
+      py::arg("x_path"), py::arg("x_hdr"), py::arg("lo"), py::arg("scale"),
+      py::arg("dim"), py::arg("Q"), py::arg("terms"), py::arg("k"),
+      py::arg("R") = 100, py::arg("n_objects") = 0, py::arg("n_threads") = 0,
+      "Disk serving over posting-ordered SQ8 leaf blocks: sequential "
+      "pread per touched list, int screen keep-R, f32 refine preads; "
+      "returns (ids, dist, io_bytes per query)");
 
   mod.def(
       "verify_topk_pruned",

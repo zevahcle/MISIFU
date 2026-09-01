@@ -114,9 +114,11 @@ def _open(a):
     if a.normalize:
         X = normalize(np.asarray(X))
     t0 = time.perf_counter()
-    idx = MISIFU.load(a.index, X, inner=a.inner, n_threads=a.threads)
+    idx = MISIFU.load(a.index, X, inner=a.inner, n_threads=a.threads,
+                      residency=getattr(a, "residency", "ram"))
     print(f"loaded {a.index} in {time.perf_counter() - t0:.1f}s "
-          f"(the inner index is rebuilt from the sample)", file=sys.stderr)
+          f"({getattr(a, 'residency', 'ram')} residency; the inner index is "
+          f"rebuilt from the sample)", file=sys.stderr)
     return idx
 
 
@@ -206,6 +208,9 @@ def _common(p, index=True):
                    help="0 = all cores (default)")
     p.add_argument("--normalize", action="store_true",
                    help="L2-normalize rows (use for angular/cosine data)")
+    p.add_argument("--residency", default="ram", choices=["ram", "disk"],
+                   help="disk: mmap postings + memmap signatures; queries "
+                        "use the O(k_s*rho)-transient merge")
 
 
 def main(argv=None):
