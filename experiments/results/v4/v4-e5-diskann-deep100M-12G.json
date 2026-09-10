@@ -1,0 +1,84 @@
+{
+ "run_id": "754df4ee-81c0-442d-9d1f-5c80ff42b637",
+ "timestamp": "2026-08-27T09:04:13-0700",
+ "system": {
+  "name": "diskann",
+  "index": "prebuilt deep100m_R64L100B20 (PQ 9.6 GB)",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "query.public.10K.fbin",
+  "gt": "deep-100M.ibin"
+ },
+ "hardware": {},
+ "config": {
+  "R": 64,
+  "L_build": 100,
+  "pq_bytes_total_gb": 9.6,
+  "W": 4,
+  "num_nodes_to_cache": 0,
+  "threads": 64,
+  "cgroup_memory_max": "12G",
+  "swap": "off"
+ },
+ "seed": 0,
+ "results": {
+  "rows": [
+   {
+    "L": 50,
+    "W": 4,
+    "qps": 6179.3,
+    "mean_lat_us": 10125.8,
+    "ios": 71.85,
+    "recall": 0.9315
+   },
+   {
+    "L": 100,
+    "W": 4,
+    "qps": 3806.3,
+    "mean_lat_us": 16616.3,
+    "ios": 120.28,
+    "recall": 0.9682
+   },
+   {
+    "L": 200,
+    "W": 4,
+    "qps": 1983.0,
+    "mean_lat_us": 31898.5,
+    "ios": 218.92,
+    "recall": 0.9874
+   },
+   {
+    "L": 400,
+    "W": 4,
+    "qps": 1104.7,
+    "mean_lat_us": 57277.0,
+    "ios": 417.8,
+    "recall": 0.9954
+   },
+   {
+    "L": 800,
+    "W": 4,
+    "qps": 568.2,
+    "mean_lat_us": 111467.4,
+    "ios": 816.73,
+    "recall": 0.9984
+   }
+  ],
+  "oom_budgets": [
+   "8G",
+   "4G",
+   "2G"
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

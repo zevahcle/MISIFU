@@ -1,0 +1,69 @@
+{
+ "run_id": "6c212bcd-da27-4192-a996-8b879856f7fc",
+ "timestamp": "2026-08-26T04:32:15-0700",
+ "system": {
+  "name": "misi",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosine"
+ },
+ "queries": {
+  "count": 2000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 128,
+  "C": 10000,
+  "scoring": "idf",
+  "chunk": 100,
+  "bound": "personal-radius rho_o (model.tex rem:noscale)"
+ },
+ "seed": 1,
+ "results": {
+  "prune_fraction": 0.0006,
+  "lower_positive_fraction": 1.0,
+  "absence_bound_wins_fraction": 0.6611,
+  "mean_relative_slack": 0.9,
+  "orderings": [
+   {
+    "budget": 500,
+    "recall_vote": 0.6415,
+    "recall_lb_order": 0.2762,
+    "recall_ub_order": 0.1374
+   },
+   {
+    "budget": 1000,
+    "recall_vote": 0.7137,
+    "recall_lb_order": 0.3488,
+    "recall_ub_order": 0.2511
+   },
+   {
+    "budget": 2000,
+    "recall_vote": 0.7838,
+    "recall_lb_order": 0.4451,
+    "recall_ub_order": 0.4168
+   },
+   {
+    "budget": 10000,
+    "recall_vote": 0.9038,
+    "recall_lb_order": 0.9038,
+    "recall_ub_order": 0.9038
+   }
+  ],
+  "wall_s": 46.0
+ },
+ "macros": {},
+ "notes": ""
+}

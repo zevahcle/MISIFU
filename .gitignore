@@ -12,3 +12,40 @@ paper/*.log
 paper/*.out
 paper/*.fls
 paper/*.fdb_latexmk
+# run markers and job logs (local bookkeeping only)
+*_DONE
+logs/
+# LaTeX build products in paper dirs
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.bak-*
+
+# ---------------------------------------------------------------------------
+# Lab internals: design notes, plans, protocols in progress, discussion.
+# Never published from this repository.
+docs/
+notes/
+*-internal.*
+*.private.md
+
+# The PAC-NN validation program lives in its own artifact repository
+# (github.com/zevahcle/pacnn); its working copy here is not published.
+PAC-NN/
+pacnn/
+experiments/results/pacnn/
+
+# Other projects that happen to live in this working directory.
+Geo quantization/
+
+# Paper sources and the harness that builds them: published with the papers,
+# not from here.
+SOLOpaper/
+MISIpaper/
+/Makefile
+tools/make_tables*.py
+tools/make_figs*.py
+tools/check_tex.py
+tools/merge_macros.py

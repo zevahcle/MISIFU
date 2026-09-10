@@ -1,0 +1,116 @@
+{
+ "run_id": "bf532733-716a-4fdd-af13-8a25f303b896",
+ "timestamp": "2026-08-26T02:01:00-0700",
+ "system": {
+  "name": "napp",
+  "version": "nmslib-2.1.2",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosinesimil"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "numPivot": 8000,
+  "numPivotIndex": 64,
+  "reps": 3,
+  "threads": 8
+ },
+ "seed": 0,
+ "results": {
+  "build_s": 473.3,
+  "rows": [
+   {
+    "numPivotSearch": 64,
+    "recall": 0.0,
+    "qps": 1219.5,
+    "qps_min": 1211.4,
+    "qps_max": 1220.2
+   },
+   {
+    "numPivotSearch": 48,
+    "recall": 0.019,
+    "qps": 1203.5,
+    "qps_min": 1202.5,
+    "qps_max": 1222.3
+   },
+   {
+    "numPivotSearch": 32,
+    "recall": 0.1344,
+    "qps": 1169.2,
+    "qps_min": 1168.4,
+    "qps_max": 1176.7
+   },
+   {
+    "numPivotSearch": 24,
+    "recall": 0.2605,
+    "qps": 1104.4,
+    "qps_min": 1103.3,
+    "qps_max": 1114.3
+   },
+   {
+    "numPivotSearch": 16,
+    "recall": 0.4789,
+    "qps": 923.8,
+    "qps_min": 920.5,
+    "qps_max": 924.4
+   },
+   {
+    "numPivotSearch": 12,
+    "recall": 0.6349,
+    "qps": 701.0,
+    "qps_min": 698.4,
+    "qps_max": 701.3
+   },
+   {
+    "numPivotSearch": 8,
+    "recall": 0.8146,
+    "qps": 389.3,
+    "qps_min": 384.5,
+    "qps_max": 390.2
+   },
+   {
+    "numPivotSearch": 6,
+    "recall": 0.8983,
+    "qps": 246.3,
+    "qps_min": 246.2,
+    "qps_max": 246.5
+   },
+   {
+    "numPivotSearch": 4,
+    "recall": 0.9614,
+    "qps": 136.0,
+    "qps_min": 135.6,
+    "qps_max": 136.5
+   },
+   {
+    "numPivotSearch": 3,
+    "recall": 0.9817,
+    "qps": 94.7,
+    "qps_min": 94.5,
+    "qps_max": 94.8
+   },
+   {
+    "numPivotSearch": 2,
+    "recall": 0.9939,
+    "qps": 64.1,
+    "qps_min": 63.9,
+    "qps_max": 64.3
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

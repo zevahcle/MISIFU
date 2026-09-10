@@ -389,3 +389,123 @@ def test_serve_blocks_sq_matches_ram_path(tmp_path):
     assert (ids_d == ids_r).all()
     assert (d_d == d_r).all()
     assert (io > 0).all()
+
+
+def test_verify_topk_lists_sq_lm_matches_gather_path():
+    """List-major streaming SQ8 == gather SQ8 (same screen order, same ties),
+    with duplicated records (b lists per object) and odd dims (SIMD tail)."""
+    for dim in (24, 128, 200):
+        rng = np.random.default_rng(8 + dim)
+        X = rng.random((4000, dim), np.float32)
+        lo, hi = float(X.min()), float(X.max())
+        scale = (hi - lo) / 255.0
+        C = np.clip(np.round((X - lo) / scale), 0, 255).astype(np.uint8)
+        b, m, ks, k = 4, 80, 12, 10
+        sig = rng.integers(0, m, size=(len(X), b))
+        # force duplicates inside the touched set: every object also in list 0
+        sig[:, 0] = 0
+        flat = sig.ravel()
+        order = np.argsort(flat, kind="stable")
+        obj = np.repeat(np.arange(len(X), dtype=np.int64), b)[order].astype(
+            np.uint32)
+        starts = np.zeros(m + 1, np.uint64)
+        np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+        terms = rng.integers(0, m, size=(20, ks)).astype(np.uint32)
+        terms[:, 0] = 0
+        Q = rng.random((20, dim), np.float32)
+        CL = np.ascontiguousarray(C[obj])
+        for R in (10, 25, 1000):
+            ids_g, d_g, ev_g = _misifu.verify_topk_lists_sq(
+                C, lo, scale, X, Q, obj, starts, terms, k, R, 2)
+            ids_l, d_l, ev_l = _misifu.verify_topk_lists_sq_lm(
+                CL, lo, scale, X, Q, obj, starts, terms, k, R, 2)
+            assert (ids_l == ids_g).all(), (dim, R)
+            assert (d_l == d_g).all(), (dim, R)
+            assert (ev_l >= ev_g).all()          # records, not unique objects
+        ids_ref, d_ref, _ = _misifu.verify_topk_lists(X, Q, obj, starts,
+                                                      terms, k, 2)
+        assert (ids_l == ids_ref).all() and (d_l == d_ref).all()
+
+
+def test_verify_topk_lists_sq4_lm_matches_numpy_screen():
+    """Packed 4-bit list-major kernel: pack/unpack round trip and results equal
+    to a numpy simulation of the same screen (per-dim codes, keep-R by integer
+    SSD with id ties, f32 refine); odd/even/32-multiple dims, duplicates."""
+    rng = np.random.default_rng(3)
+    for d in (24, 33, 128, 200):
+        n, m, nq, b, k = 3000, 80, 25, 4, 10
+        X = rng.standard_normal((n, d)).astype(np.float32) * rng.uniform(0.5, 2, d).astype(np.float32)
+        Q = rng.standard_normal((nq, d)).astype(np.float32)
+        lo = X.min(0); scale = np.maximum(X.max(0) - lo, 1e-9) / 15.0
+        C4 = np.clip(np.round((X - lo) / scale), 0, 15).astype(np.uint8)
+        sig = np.stack([rng.permutation(m)[:b] for _ in range(n)]).astype(np.uint32)
+        sig[:, 0] = 0
+        flat = sig.ravel(); order = np.argsort(flat, kind="stable")
+        obj = np.repeat(np.arange(n, dtype=np.int64), b)[order].astype(np.uint32)
+        starts = np.zeros(m + 1, np.uint64); np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+        terms = np.stack([rng.permutation(m)[:6] for _ in range(nq)]).astype(np.uint32)
+        terms[:, 0] = 0                                   # duplicates in every query
+        CL4 = _misifu.pack_sq4(C4[obj])
+        assert CL4.shape == (n * b, _misifu.sq4_bytes(d))
+        # unpack round trip
+        full, s = d // 32, d % 32; half = (s + 1) // 2
+        U = np.zeros((n * b, d), np.uint8)
+        for g in range(full):
+            U[:, g * 32:g * 32 + 16] = CL4[:, g * 16:g * 16 + 16] & 15
+            U[:, g * 32 + 16:g * 32 + 32] = CL4[:, g * 16:g * 16 + 16] >> 4
+        for i in range(half):
+            U[:, full * 32 + i] = CL4[:, full * 16 + i] & 15
+            if i + half < s: U[:, full * 32 + i + half] = CL4[:, full * 16 + i] >> 4
+        assert (U == C4[obj]).all()
+        for R in (10, 40, 1000):
+            ids, dist, ev = _misifu.verify_topk_lists_sq4_lm(CL4, lo.astype(np.float32), scale.astype(np.float32),
+                                                             X, Q, obj, starts, terms, k, R, 1)
+            for qi in range(nq):
+                qc = np.clip(np.floor((Q[qi] - lo) / scale + 0.5), 0, 15).astype(np.int32)
+                cand = np.unique(np.concatenate([obj[int(starts[t]):int(starts[t + 1])] for t in terms[qi]]))
+                dq = ((C4[cand].astype(np.int32) - qc) ** 2).sum(1)
+                keep = cand[np.lexsort((cand, dq))[:max(R, k)]]
+                df = ((X[keep] - Q[qi]) ** 2).sum(1)
+                ref = keep[np.lexsort((keep, df))[:k]]
+                assert (ids[qi] == ref).all(), (d, R, qi)
+                assert np.allclose(dist[qi], np.sort(df)[:k], rtol=1e-5)
+            assert ev.min() > 0
+
+
+def test_verify_topk_lists_sq4_lm_segs_rank_prefix():
+    """Rank-ordered layout: the segment kernel over the full rank range equals
+    the terms/starts kernel over the same lists; a rank prefix b' < b equals
+    the terms/starts kernel built at b'; empty segments are skipped."""
+    rng = np.random.default_rng(5)
+    n, m, nq, kb, k, d = 3000, 80, 20, 6, 10, 64
+    X = rng.standard_normal((n, d)).astype(np.float32)
+    Q = rng.standard_normal((nq, d)).astype(np.float32)
+    lo = X.min(0); scale = np.maximum(X.max(0) - lo, 1e-9) / 15.0
+    C4 = np.clip(np.round((X - lo) / scale), 0, 15).astype(np.uint8)
+    sig = np.stack([rng.permutation(m)[:kb] for _ in range(n)]).astype(np.uint32)
+    terms = np.stack([rng.permutation(m)[:8] for _ in range(nq)]).astype(np.uint32)
+
+    def layout(b, rank_major):
+        flat = sig[:, :b].ravel()
+        keys = flat.astype(np.int64) * b + np.tile(np.arange(b), n) if rank_major else flat
+        order = np.argsort(keys, kind="stable")
+        obj = np.repeat(np.arange(n, dtype=np.int64), b)[order].astype(np.uint32)
+        starts = np.zeros(m + 1, np.uint64); np.cumsum(np.bincount(flat, minlength=m), out=starts[1:])
+        return obj, starts, _misifu.pack_sq4(C4[obj])
+
+    obj, starts, CL4 = layout(kb, True)
+    # per-(list, rank) offsets
+    cnt = np.stack([np.bincount(sig[:, r], minlength=m) for r in range(kb)], 1)   # (m, kb)
+    rs = np.zeros((m, kb + 1), np.uint64); rs[:, 1:] = np.cumsum(cnt, 1); rs += starts[:m, None]
+    lo32, sc32 = lo.astype(np.float32), scale.astype(np.float32)
+    for bp in (kb, 3, 1):
+        segs = np.stack([rs[terms, 0], rs[terms, bp]], -1).astype(np.uint64)     # (nq, ks, 2)
+        ids_s, d_s, ev_s = _misifu.verify_topk_lists_sq4_lm_segs(CL4, lo32, sc32, X, Q, obj, segs, k, 50, 1)
+        obj_b, starts_b, CL4_b = layout(bp, False)
+        ids_t, d_t, ev_t = _misifu.verify_topk_lists_sq4_lm(CL4_b, lo32, sc32, X, Q, obj_b, starts_b, terms, k, 50, 1)
+        assert (ids_s == ids_t).all() and np.allclose(d_s, d_t) and (ev_s == ev_t).all(), bp
+    # empty segments: drop the last 4 terms -> equals ks=4
+    segs = np.stack([rs[terms, 0], rs[terms, kb]], -1).astype(np.uint64); segs[:, 4:, 1] = segs[:, 4:, 0]
+    ids_s, d_s, ev_s = _misifu.verify_topk_lists_sq4_lm_segs(CL4, lo32, sc32, X, Q, obj, segs, k, 50, 1)
+    ids_t, d_t, ev_t = _misifu.verify_topk_lists_sq4_lm(CL4, lo32, sc32, X, Q, obj, starts, np.ascontiguousarray(terms[:, :4]), k, 50, 1)
+    assert (ids_s == ids_t).all() and (ev_s == ev_t).all()

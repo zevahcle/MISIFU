@@ -1,0 +1,69 @@
+{
+ "run_id": "169e1660-99a1-413f-a96e-82291b068c23",
+ "timestamp": "2026-08-26T04:29:41-0700",
+ "system": {
+  "name": "misi",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 2000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "k_s": 64,
+  "C": 5000,
+  "scoring": "idf",
+  "chunk": 100,
+  "bound": "personal-radius rho_o (model.tex rem:noscale)"
+ },
+ "seed": 1,
+ "results": {
+  "prune_fraction": 0.008,
+  "lower_positive_fraction": 1.0,
+  "absence_bound_wins_fraction": 0.7537,
+  "mean_relative_slack": 0.8003,
+  "orderings": [
+   {
+    "budget": 500,
+    "recall_vote": 0.903,
+    "recall_lb_order": 0.4455,
+    "recall_ub_order": 0.2516
+   },
+   {
+    "budget": 1000,
+    "recall_vote": 0.9508,
+    "recall_lb_order": 0.5925,
+    "recall_ub_order": 0.4586
+   },
+   {
+    "budget": 2000,
+    "recall_vote": 0.9797,
+    "recall_lb_order": 0.7868,
+    "recall_ub_order": 0.7386
+   },
+   {
+    "budget": 5000,
+    "recall_vote": 0.9947,
+    "recall_lb_order": 0.9947,
+    "recall_ub_order": 0.9947
+   }
+  ],
+  "wall_s": 15.8
+ },
+ "macros": {},
+ "notes": ""
+}

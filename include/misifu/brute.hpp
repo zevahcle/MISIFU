@@ -3,10 +3,17 @@
 #include <cstdint>
 #include <stdexcept>
 #include <limits>
+#include <type_traits>
 #include <vector>
 
 #include <fcntl.h>
 #include <unistd.h>
+
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#elif defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 #include "parallel.hpp"
 
@@ -179,6 +186,206 @@ inline void verify_topk_lists(const float* X, uint32_t dim, uint64_t n,
   });
 }
 
+// Integer SSD of two u8 codes. NEON: |a-b| (u8, exact), then squared and
+// summed by UDOT (4 products per u32 lane; 255^2*4 per step, no overflow
+// below 2^32/65025 dims) -- 3 ops per 16 dims; on one core the stream
+// screen is instruction-bound, not byte-bound, so this is the lever (the
+// vmull/vpadal form is 6 ops per 16 dims and ~1.5x slower; 4-bit packed
+// codes cost the same instructions and only halve the bytes). Fallback
+// without DOTPROD: vmull/vpadal. Portable fallback auto-vectorizes on x86
+// (-O3, SSE2 baseline). D > 0 fixes the dimension at compile time (the
+// loop unrolls fully: ~20% on a d=128 stream); D = 0 reads it at runtime.
+template <uint32_t D>
+static inline uint32_t ssd_u8_t(const uint8_t* a, const uint8_t* b,
+                                uint32_t dim_rt) {
+  const uint32_t dim = D ? D : dim_rt;
+  uint32_t d = 0, j = 0;
+#if defined(__ARM_NEON)
+  uint32x4_t acc0 = vdupq_n_u32(0), acc1 = vdupq_n_u32(0);
+#if defined(__ARM_FEATURE_DOTPROD)
+  for (; j + 32 <= dim; j += 32) {
+    uint8x16_t d0 = vabdq_u8(vld1q_u8(a + j), vld1q_u8(b + j));
+    uint8x16_t d1 = vabdq_u8(vld1q_u8(a + j + 16), vld1q_u8(b + j + 16));
+    acc0 = vdotq_u32(acc0, d0, d0);
+    acc1 = vdotq_u32(acc1, d1, d1);
+  }
+  for (; j + 16 <= dim; j += 16) {
+    uint8x16_t d0 = vabdq_u8(vld1q_u8(a + j), vld1q_u8(b + j));
+    acc0 = vdotq_u32(acc0, d0, d0);
+  }
+  if (j + 8 <= dim) {                    // d = 200 = 6*32 + 8
+    uint8x8_t d0 = vabd_u8(vld1_u8(a + j), vld1_u8(b + j));
+    uint32x2_t t = vdot_u32(vdup_n_u32(0), d0, d0);
+    acc1 = vaddq_u32(acc1, vcombine_u32(t, vdup_n_u32(0)));
+    j += 8;
+  }
+#else
+  for (; j + 32 <= dim; j += 32) {
+    uint8x16_t d0 = vabdq_u8(vld1q_u8(a + j), vld1q_u8(b + j));
+    uint8x16_t d1 = vabdq_u8(vld1q_u8(a + j + 16), vld1q_u8(b + j + 16));
+    acc0 = vpadalq_u16(acc0, vmull_u8(vget_low_u8(d0), vget_low_u8(d0)));
+    acc0 = vpadalq_u16(acc0, vmull_u8(vget_high_u8(d0), vget_high_u8(d0)));
+    acc1 = vpadalq_u16(acc1, vmull_u8(vget_low_u8(d1), vget_low_u8(d1)));
+    acc1 = vpadalq_u16(acc1, vmull_u8(vget_high_u8(d1), vget_high_u8(d1)));
+  }
+  for (; j + 16 <= dim; j += 16) {
+    uint8x16_t d0 = vabdq_u8(vld1q_u8(a + j), vld1q_u8(b + j));
+    acc0 = vpadalq_u16(acc0, vmull_u8(vget_low_u8(d0), vget_low_u8(d0)));
+    acc0 = vpadalq_u16(acc0, vmull_u8(vget_high_u8(d0), vget_high_u8(d0)));
+  }
+#endif
+  d = vaddvq_u32(vaddq_u32(acc0, acc1));
+#elif defined(__AVX2__)
+  // |a-b| as u8 (max-min), widened to i16, squared and pair-summed into
+  // i32 lanes by madd (255^2 * 2 < 2^31); two accumulators, 32 dims/iter.
+  __m256i acc0 = _mm256_setzero_si256(), acc1 = _mm256_setzero_si256();
+  for (; j + 32 <= dim; j += 32) {
+    const __m256i x = _mm256_loadu_si256((const __m256i*)(a + j));
+    const __m256i y = _mm256_loadu_si256((const __m256i*)(b + j));
+    const __m256i df = _mm256_sub_epi8(_mm256_max_epu8(x, y), _mm256_min_epu8(x, y));
+    const __m256i lo = _mm256_cvtepu8_epi16(_mm256_castsi256_si128(df));
+    const __m256i hi = _mm256_cvtepu8_epi16(_mm256_extracti128_si256(df, 1));
+    acc0 = _mm256_add_epi32(acc0, _mm256_madd_epi16(lo, lo));
+    acc1 = _mm256_add_epi32(acc1, _mm256_madd_epi16(hi, hi));
+  }
+  for (; j + 16 <= dim; j += 16) {
+    const __m128i x = _mm_loadu_si128((const __m128i*)(a + j));
+    const __m128i y = _mm_loadu_si128((const __m128i*)(b + j));
+    const __m128i df = _mm_sub_epi8(_mm_max_epu8(x, y), _mm_min_epu8(x, y));
+    const __m256i w = _mm256_cvtepu8_epi16(df);
+    acc0 = _mm256_add_epi32(acc0, _mm256_madd_epi16(w, w));
+  }
+  {
+    const __m256i s = _mm256_add_epi32(acc0, acc1);
+    const __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
+    const __m128i h2 = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4e));
+    const __m128i h3 = _mm_add_epi32(h2, _mm_shuffle_epi32(h2, 0xb1));
+    d = uint32_t(_mm_cvtsi128_si32(h3));
+  }
+#endif
+  for (; j < dim; ++j) {
+    int32_t t = int32_t(a[j]) - int32_t(b[j]);
+    d += uint32_t(t * t);
+  }
+  return d;
+}
+static inline uint32_t ssd_u8(const uint8_t* a, const uint8_t* b,
+                              uint32_t dim) {
+  return ssd_u8_t<0>(a, b, dim);
+}
+
+// Run fn(std::integral_constant<uint32_t, D>{}) with D = dim when dim is a
+// common embedding width (the kernel body unrolls at compile time), else
+// D = 0 (runtime dim). Streams are instruction-bound on one core; the
+// unrolled walk is ~20% faster than the runtime-dim loop at d = 128.
+template <class F>
+static inline void dispatch_dim(uint32_t dim, F&& fn) {
+  switch (dim) {
+#define MISIFU_DIM_CASE(D) \
+  case D: fn(std::integral_constant<uint32_t, D>{}); break;
+    MISIFU_DIM_CASE(64) MISIFU_DIM_CASE(96) MISIFU_DIM_CASE(100)
+    MISIFU_DIM_CASE(128) MISIFU_DIM_CASE(200) MISIFU_DIM_CASE(256)
+    MISIFU_DIM_CASE(384) MISIFU_DIM_CASE(512) MISIFU_DIM_CASE(768)
+    MISIFU_DIM_CASE(960) MISIFU_DIM_CASE(1024) MISIFU_DIM_CASE(1536)
+#undef MISIFU_DIM_CASE
+    default: fn(std::integral_constant<uint32_t, 0>{});
+  }
+}
+
+// 4-bit codes, packed two per byte in 32-dim groups: group g (dims 32g..
+// 32g+31) is 16 bytes, byte i = dim 32g+i (low nibble) | dim 32g+16+i << 4,
+// so one and/shift unpacks two contiguous 16-dim halves that line up with
+// the query's u8 codes. The tail group of s < 32 dims packs the same way
+// with half = ceil(s/2) bytes (byte i = dim i | dim i+half << 4, the last
+// high nibble unused when s is odd). Codes 0..15 -> SSD <= 225 per dim.
+static inline uint32_t sq4_bytes(uint32_t dim) {
+  return (dim / 32) * 16 + (dim % 32 + 1) / 2;
+}
+inline void pack_sq4(const uint8_t* C, uint32_t dim, uint64_t n,
+                     uint8_t* out) {
+  const uint32_t bpr = sq4_bytes(dim), full = dim / 32, s = dim % 32,
+                 half = (s + 1) / 2;
+  for (uint64_t r = 0; r < n; ++r) {
+    const uint8_t* c = C + r * dim;
+    uint8_t* o = out + r * bpr;
+    for (uint32_t g = 0; g < full; ++g)
+      for (uint32_t i = 0; i < 16; ++i)
+        o[g * 16 + i] = uint8_t((c[g * 32 + i] & 15) | (c[g * 32 + 16 + i] << 4));
+    for (uint32_t i = 0; i < half; ++i) {
+      const uint32_t j = full * 32 + i, j2 = j + half;
+      o[full * 16 + i] = uint8_t((c[j] & 15) | ((j2 < dim ? c[j2] : 0) << 4));
+    }
+  }
+}
+// Integer SSD of a u8 query code (values 0..15, dim entries) against one
+// packed 4-bit record. NEON+UDOT: per 16 bytes (32 dims) one load, and,
+// shift, two |a-b|, two UDOT = 7 ops -- the same instruction count per
+// dim as the 8-bit screen, half the bytes. D as in ssd_u8_t.
+template <uint32_t D>
+static inline uint32_t ssd_u4_t(const uint8_t* a, const uint8_t* b,
+                                uint32_t dim_rt) {
+  const uint32_t dim = D ? D : dim_rt;
+  const uint32_t full = dim / 32, s = dim % 32, half = (s + 1) / 2;
+  uint32_t d = 0, g = 0;
+#if defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
+  const uint8x16_t m = vdupq_n_u8(0x0f);
+  uint32x4_t acc0 = vdupq_n_u32(0), acc1 = vdupq_n_u32(0);
+  for (; g < full; ++g) {
+    const uint8x16_t p = vld1q_u8(b + g * 16);
+    const uint8x16_t d0 = vabdq_u8(vld1q_u8(a + g * 32), vandq_u8(p, m));
+    const uint8x16_t d1 = vabdq_u8(vld1q_u8(a + g * 32 + 16), vshrq_n_u8(p, 4));
+    acc0 = vdotq_u32(acc0, d0, d0);
+    acc1 = vdotq_u32(acc1, d1, d1);
+  }
+  d = vaddvq_u32(vaddq_u32(acc0, acc1));
+#elif defined(__AVX2__)
+  // 16 packed bytes -> 32 nibbles (low nibbles = dims 0..15 of the group,
+  // high = 16..31) laid next to the 32 query codes; |diff| <= 15 so
+  // maddubs (u8 x s8 -> pair-summed i16, <= 450) squares it exactly, then
+  // madd with ones accumulates into i32 lanes.
+  {
+    const __m128i m4 = _mm_set1_epi8(0x0f);
+    const __m256i ones = _mm256_set1_epi16(1);
+    __m256i acc0 = _mm256_setzero_si256(), acc1 = _mm256_setzero_si256();
+    for (; g < full; ++g) {
+      const __m128i p = _mm_loadu_si128((const __m128i*)(b + g * 16));
+      const __m128i lo = _mm_and_si128(p, m4);
+      const __m128i hi = _mm_and_si128(_mm_srli_epi16(p, 4), m4);
+      const __m256i y = _mm256_set_m128i(hi, lo);
+      const __m256i x = _mm256_loadu_si256((const __m256i*)(a + g * 32));
+      const __m256i df = _mm256_sub_epi8(_mm256_max_epu8(x, y), _mm256_min_epu8(x, y));
+      const __m256i sq = _mm256_maddubs_epi16(df, df);
+      if (g & 1) acc1 = _mm256_add_epi32(acc1, _mm256_madd_epi16(sq, ones));
+      else       acc0 = _mm256_add_epi32(acc0, _mm256_madd_epi16(sq, ones));
+    }
+    const __m256i s = _mm256_add_epi32(acc0, acc1);
+    const __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
+    const __m128i h2 = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4e));
+    const __m128i h3 = _mm_add_epi32(h2, _mm_shuffle_epi32(h2, 0xb1));
+    d = uint32_t(_mm_cvtsi128_si32(h3));
+  }
+#else
+  for (; g < full; ++g)
+    for (uint32_t i = 0; i < 16; ++i) {
+      const uint8_t p = b[g * 16 + i];
+      const int32_t t0 = int32_t(a[g * 32 + i]) - int32_t(p & 15);
+      const int32_t t1 = int32_t(a[g * 32 + 16 + i]) - int32_t(p >> 4);
+      d += uint32_t(t0 * t0 + t1 * t1);
+    }
+#endif
+  const uint8_t* tb = b + full * 16;
+  const uint8_t* ta = a + full * 32;
+  for (uint32_t i = 0; i < half; ++i) {
+    const int32_t t0 = int32_t(ta[i]) - int32_t(tb[i] & 15);
+    d += uint32_t(t0 * t0);
+    if (i + half < s) {
+      const int32_t t1 = int32_t(ta[i + half]) - int32_t(tb[i] >> 4);
+      d += uint32_t(t1 * t1);
+    }
+  }
+  return d;
+}
+
 // SQ8-screened scan-serve (SOLO, quantized serving): identical walk to
 // verify_topk_lists, but distances are computed on global-affine u8
 // codes (int SSD, ~4x less traffic + int SIMD); the best R survivors
@@ -235,14 +442,10 @@ inline void verify_topk_lists_sq(const uint8_t* C, float lo, float scale,
           seen[id >> 6] = w | b;
           touched.push_back(id);
           const uint8_t* cv = C + uint64_t(id) * dim;
-          int32_t d = 0;
-          for (uint32_t j = 0; j < dim; ++j) {
-            int32_t t2 = int32_t(qc[j]) - int32_t(cv[j]);
-            d += t2 * t2;
-          }
+          const uint32_t d = ssd_u8(qc.data(), cv, dim);
           ++evals;
-          if (uint32_t(d) >= worst && screen.size() >= R) continue;
-          uint64_t p = (uint64_t(uint32_t(d)) << 32) | id;
+          if (d >= worst && screen.size() >= R) continue;
+          uint64_t p = (uint64_t(d) << 32) | id;
           screen.push_back(p);
           std::push_heap(screen.begin(), screen.end());
           if (screen.size() > R) {
@@ -282,6 +485,217 @@ inline void verify_topk_lists_sq(const uint8_t* C, float lo, float scale,
       if (out_evals) out_evals[qi] = evals;
     }
   });
+}
+
+// List-major SQ8 streaming scan-serve (SOLO serving; the RAM twin of the
+// leaf-block layout): CL holds, for CSR record i, the u8 code of object
+// postings[i], so the codes of one posting list are contiguous and the
+// screen over a touched list is a sequential stream instead of one random
+// gather per object (the gather is the dominant cost of verify_topk_lists_sq:
+// ~33 ns/object at d=128 against ~5 ns of int8 arithmetic). Duplicates are
+// scanned -- a record in a stream is cheaper than a bitmap probe -- and
+// rejected at heap entry, so the R-heap never holds copies. Refine gathers
+// the f32 rows of the R survivors only. Results identical to
+// verify_topk_lists_sq (same screen order per list, same tie rules).
+// out_evals counts records screened (duplicates included).
+// Generic list-major walk: records of `bpr` bytes in CL (list-major, one
+// per posting), screened by screen(qc, record) (Screen<D> is a template on
+// the compile-time dim), query codes produced by quantize(qv, qc). Shared
+// by the 8-bit and the packed 4-bit kernels below; their results follow
+// the same tie rules.
+// seg(qi, t) -> {s, e}: the t-th record segment [s, e) of query qi (a
+// whole posting list, or its rank prefix when lists are rank-ordered).
+template <template <uint32_t> class ScreenT, class Quantize, class Seg>
+inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
+                                      Quantize quantize, const float* X,
+                                      uint32_t dim, uint64_t n,
+                                      const float* Q, uint64_t nq,
+                                      const uint32_t* postings, Seg seg,
+                                      uint32_t ks, uint32_t k, uint32_t R,
+                                      uint32_t* out_ids, float* out_d,
+                                      uint64_t* out_evals,
+                                      unsigned n_threads) {
+  if (R < k) R = k;
+  parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
+    std::vector<uint64_t> seen((n + 63) / 64, 0);
+    std::vector<uint32_t> touched;
+    touched.reserve(1 << 12);
+    std::vector<uint8_t> qc(dim);
+    std::vector<uint64_t> screen;
+    screen.reserve(R + 1);
+    std::vector<std::pair<float, uint32_t>> heap;
+    auto worse = [](const std::pair<float, uint32_t>& a,
+                    const std::pair<float, uint32_t>& b) {
+      return a.first != b.first ? a.first < b.first : a.second < b.second;
+    };
+    for (uint64_t qi = qb; qi < qe; ++qi) {
+      for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
+      touched.clear();
+      const float* qv = Q + qi * dim;
+      quantize(qv, qc.data());
+      screen.clear();
+      uint64_t evals = 0;
+      dispatch_dim(dim, [&](auto DC) {
+        constexpr uint32_t D = decltype(DC)::value;
+        uint32_t worst = uint32_t(-1);
+        for (uint32_t t = 0; t < ks; ++t) {
+          const auto se = seg(qi, t);
+          const uint64_t s = se.first, e = se.second;
+          const uint8_t* cv = CL + s * bpr;
+          evals += e - s;
+          // Lists are short streams (n b / m records, ~50 KB at SIFT
+          // b=8); the hardware prefetcher restarts on each. Touching the
+          // head of the next list hides its ramp-up (~5-10%); prefetching
+          // more, or interleaving a second stream, defeats the prefetcher
+          // and loses.
+          if (t + 1 < ks) {
+            const uint8_t* nx = CL + seg(qi, t + 1).first * bpr;
+            for (uint32_t c = 0; c < 8; ++c) __builtin_prefetch(nx + c * 64);
+          }
+          for (uint64_t i = s; i < e; ++i, cv += bpr) {
+            const uint32_t d = ScreenT<D>::ssd(qc.data(), cv, dim);
+            if (d >= worst) continue;    // worst = UINT32_MAX until R held
+            const uint32_t id = postings[i];
+            const uint64_t w = seen[id >> 6], b = 1ull << (id & 63);
+            if (w & b) continue;
+            seen[id >> 6] = w | b;
+            touched.push_back(id);
+            screen.push_back((uint64_t(d) << 32) | id);
+            std::push_heap(screen.begin(), screen.end());
+            if (screen.size() > R) {
+              std::pop_heap(screen.begin(), screen.end());
+              screen.pop_back();
+            }
+            if (screen.size() == R) worst = uint32_t(screen.front() >> 32);
+          }
+        }
+      });
+      heap.clear();
+      for (uint64_t p : screen) {
+        const uint32_t id = uint32_t(p);
+        const float* xv = X + uint64_t(id) * dim;
+        float d = 0.f;
+        for (uint32_t j = 0; j < dim; ++j) {
+          float t2 = qv[j] - xv[j];
+          d += t2 * t2;
+        }
+        std::pair<float, uint32_t> pr{d, id};
+        if (heap.size() < k) {
+          heap.push_back(pr);
+          std::push_heap(heap.begin(), heap.end(), worse);
+        } else if (worse(pr, heap.front())) {
+          std::pop_heap(heap.begin(), heap.end(), worse);
+          heap.back() = pr;
+          std::push_heap(heap.begin(), heap.end(), worse);
+        }
+      }
+      std::sort_heap(heap.begin(), heap.end(), worse);
+      for (uint32_t i = 0; i < k; ++i) {
+        bool have = i < heap.size();
+        out_ids[qi * k + i] = have ? heap[i].second : uint32_t(-1);
+        out_d[qi * k + i] = have ? heap[i].first
+                                 : std::numeric_limits<float>::infinity();
+      }
+      if (out_evals) out_evals[qi] = evals;
+    }
+  });
+}
+template <uint32_t D> struct ScreenU8 {
+  static inline uint32_t ssd(const uint8_t* a, const uint8_t* b, uint32_t dim) {
+    return ssd_u8_t<D>(a, b, dim);
+  }
+};
+template <uint32_t D> struct ScreenU4 {
+  static inline uint32_t ssd(const uint8_t* a, const uint8_t* b, uint32_t dim) {
+    return ssd_u4_t<D>(a, b, dim);
+  }
+};
+
+inline void verify_topk_lists_sq_lm(const uint8_t* CL, float lo, float scale,
+                                    const float* X, uint32_t dim, uint64_t n,
+                                    const float* Q, uint64_t nq,
+                                    const uint32_t* postings,
+                                    const uint64_t* starts,
+                                    const uint32_t* terms, uint32_t ks,
+                                    uint32_t k, uint32_t R,
+                                    uint32_t* out_ids, float* out_d,
+                                    uint64_t* out_evals,
+                                    unsigned n_threads = 0) {
+  auto quantize = [&](const float* qv, uint8_t* qc) {
+    for (uint32_t j = 0; j < dim; ++j) {
+      float t = (qv[j] - lo) / scale;
+      qc[j] = uint8_t(t < 0.f ? 0.f : (t > 255.f ? 255.f : t + 0.5f));
+    }
+  };
+  auto seg = [&](uint64_t qi, uint32_t t) {
+    const uint32_t term = terms[qi * ks + t];
+    return std::pair<uint64_t, uint64_t>{starts[term], starts[term + 1]};
+  };
+  verify_topk_lists_lm_impl<ScreenU8>(CL, dim, quantize, X, dim, n, Q, nq,
+                                      postings, seg, ks, k, R, out_ids,
+                                      out_d, out_evals, n_threads);
+}
+
+// Packed 4-bit twin: CL4[i] = sq4_bytes(dim) bytes (pack_sq4 layout) of
+// postings[i]; codes are per-dimension affine, c_j = round((x_j - lo[j])
+// / scale[j]) clipped to 0..15 (a global quantizer is the constant
+// arrays). The screen is the symmetric integer SSD of the query's codes
+// against the record's; refine is f32 as above. Half the bytes of the
+// 8-bit stream at the same instruction count per dim.
+inline void verify_topk_lists_sq4_lm(const uint8_t* CL4, const float* lo,
+                                     const float* scale, const float* X,
+                                     uint32_t dim, uint64_t n,
+                                     const float* Q, uint64_t nq,
+                                     const uint32_t* postings,
+                                     const uint64_t* starts,
+                                     const uint32_t* terms, uint32_t ks,
+                                     uint32_t k, uint32_t R,
+                                     uint32_t* out_ids, float* out_d,
+                                     uint64_t* out_evals,
+                                     unsigned n_threads = 0) {
+  auto quantize = [&](const float* qv, uint8_t* qc) {
+    for (uint32_t j = 0; j < dim; ++j) {
+      float t = (qv[j] - lo[j]) / scale[j];
+      qc[j] = uint8_t(t < 0.f ? 0.f : (t > 15.f ? 15.f : t + 0.5f));
+    }
+  };
+  auto seg = [&](uint64_t qi, uint32_t t) {
+    const uint32_t term = terms[qi * ks + t];
+    return std::pair<uint64_t, uint64_t>{starts[term], starts[term + 1]};
+  };
+  verify_topk_lists_lm_impl<ScreenU4>(CL4, sq4_bytes(dim), quantize, X, dim,
+                                      n, Q, nq, postings, seg, ks, k, R,
+                                      out_ids, out_d, out_evals, n_threads);
+}
+
+// Segment form of the 4-bit kernel (rank-ordered lists): segs[(qi*ks+t)*2]
+// = {s, e} is the t-th record segment of query qi -- the rank prefix
+// [starts_r[term][0], starts_r[term][b(t)]) of a rank-ordered list, so b
+// (and a frontier b(t), and a per-query ks via empty segments) are
+// query-time dials on one layout. Same screen/refine as above.
+inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
+                                          const float* scale, const float* X,
+                                          uint32_t dim, uint64_t n,
+                                          const float* Q, uint64_t nq,
+                                          const uint32_t* postings,
+                                          const uint64_t* segs, uint32_t ks,
+                                          uint32_t k, uint32_t R,
+                                          uint32_t* out_ids, float* out_d,
+                                          uint64_t* out_evals,
+                                          unsigned n_threads = 0) {
+  auto quantize = [&](const float* qv, uint8_t* qc) {
+    for (uint32_t j = 0; j < dim; ++j) {
+      float t = (qv[j] - lo[j]) / scale[j];
+      qc[j] = uint8_t(t < 0.f ? 0.f : (t > 15.f ? 15.f : t + 0.5f));
+    }
+  };
+  auto seg = [&](uint64_t qi, uint32_t t) {
+    const uint64_t* p = segs + (qi * ks + t) * 2;
+    return std::pair<uint64_t, uint64_t>{p[0], p[1]};
+  };
+  verify_topk_lists_lm_impl<ScreenU4>(CL4, sq4_bytes(dim), quantize, X, dim,
+                                      n, Q, nq, postings, seg, ks, k, R,
+                                      out_ids, out_d, out_evals, n_threads);
 }
 
 // Disk serving (SOLO, disk serving): posting-ordered leaf blocks on storage.

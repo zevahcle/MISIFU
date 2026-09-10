@@ -1,0 +1,97 @@
+{
+ "run_id": "9df0fac1-5f51-4225-ae4b-e489bd1eae91",
+ "timestamp": "2026-08-27T09:04:13-0700",
+ "system": {
+  "name": "graft",
+  "config": "quality T16/h400/P64",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "deep1b-queries",
+  "gt": "exact"
+ },
+ "hardware": {},
+ "config": {
+  "T": 16,
+  "harvest": 400,
+  "patience": 64,
+  "threads": 64,
+  "ef_sweep": "20..4000"
+ },
+ "seed": 42,
+ "results": {
+  "build_s": 19675.4,
+  "rows": [
+   {
+    "ef": 20,
+    "recall": 0.755,
+    "qps": 1953.2,
+    "ms_per_query": 0.512
+   },
+   {
+    "ef": 50,
+    "recall": 0.89,
+    "qps": 1988.7,
+    "ms_per_query": 0.503
+   },
+   {
+    "ef": 100,
+    "recall": 0.95,
+    "qps": 2005.5,
+    "ms_per_query": 0.499
+   },
+   {
+    "ef": 200,
+    "recall": 0.9803,
+    "qps": 1698.5,
+    "ms_per_query": 0.589
+   },
+   {
+    "ef": 400,
+    "recall": 0.9928,
+    "qps": 1238.7,
+    "ms_per_query": 0.807
+   },
+   {
+    "ef": 800,
+    "recall": 0.9971,
+    "qps": 1182.5,
+    "ms_per_query": 0.846
+   },
+   {
+    "ef": 1200,
+    "recall": 0.9981,
+    "qps": 996.5,
+    "ms_per_query": 1.004
+   },
+   {
+    "ef": 1800,
+    "recall": 0.9987,
+    "qps": 745.1,
+    "ms_per_query": 1.342
+   },
+   {
+    "ef": 2700,
+    "recall": 0.999,
+    "qps": 572.8,
+    "ms_per_query": 1.746
+   },
+   {
+    "ef": 4000,
+    "recall": 0.9992,
+    "qps": 506.2,
+    "ms_per_query": 1.976
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

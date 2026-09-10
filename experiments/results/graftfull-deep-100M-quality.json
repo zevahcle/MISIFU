@@ -1,0 +1,89 @@
+{
+  "x": "/mnt/claude/data/deep-100M.X.npy",
+  "q": "/mnt/claude/data/deep-100M.Q.npy",
+  "gold": "/mnt/claude/data/deep-100M.gold.npy",
+  "k": 10,
+  "T": 16,
+  "harvest": 400,
+  "harvest_cap": 64,
+  "patience": 64,
+  "seed": 42,
+  "threads": 0,
+  "ef": [
+    20,
+    50,
+    100,
+    200,
+    400,
+    800,
+    1200,
+    1800,
+    2700,
+    4000
+  ],
+  "tag": "graftfull-deep-100M-quality",
+  "n": 100000000,
+  "build_s": 19675.4,
+  "rows": [
+    {
+      "ef": 20,
+      "recall": 0.755,
+      "qps": 1953.2,
+      "ms_per_query": 0.512
+    },
+    {
+      "ef": 50,
+      "recall": 0.89,
+      "qps": 1988.7,
+      "ms_per_query": 0.503
+    },
+    {
+      "ef": 100,
+      "recall": 0.95,
+      "qps": 2005.5,
+      "ms_per_query": 0.499
+    },
+    {
+      "ef": 200,
+      "recall": 0.9803,
+      "qps": 1698.5,
+      "ms_per_query": 0.589
+    },
+    {
+      "ef": 400,
+      "recall": 0.9928,
+      "qps": 1238.7,
+      "ms_per_query": 0.807
+    },
+    {
+      "ef": 800,
+      "recall": 0.9971,
+      "qps": 1182.5,
+      "ms_per_query": 0.846
+    },
+    {
+      "ef": 1200,
+      "recall": 0.9981,
+      "qps": 996.5,
+      "ms_per_query": 1.004
+    },
+    {
+      "ef": 1800,
+      "recall": 0.9987,
+      "qps": 745.1,
+      "ms_per_query": 1.342
+    },
+    {
+      "ef": 2700,
+      "recall": 0.999,
+      "qps": 572.8,
+      "ms_per_query": 1.746
+    },
+    {
+      "ef": 4000,
+      "recall": 0.9992,
+      "qps": 506.2,
+      "ms_per_query": 1.976
+    }
+  ]
+}

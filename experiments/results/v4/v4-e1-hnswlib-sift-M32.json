@@ -1,0 +1,110 @@
+{
+ "run_id": "56719be5-eb3c-41e0-bfcc-954a78e03d0c",
+ "timestamp": "2026-08-25T13:38:01-0700",
+ "system": {
+  "name": "hnswlib",
+  "version": "0.8.0",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "M": 32,
+  "ef_construction": 200,
+  "reps": 3,
+  "threads": "all",
+  "saturation_rule": "dR<5e-4"
+ },
+ "seed": 100,
+ "results": {
+  "build_s": 152.5,
+  "rows": [
+   {
+    "ef": 10,
+    "recall": 0.7765,
+    "qps": 40005.8,
+    "qps_min": 38949.5,
+    "qps_max": 40125.2
+   },
+   {
+    "ef": 16,
+    "recall": 0.8572,
+    "qps": 30328.1,
+    "qps_min": 28670.4,
+    "qps_max": 30363.1
+   },
+   {
+    "ef": 25,
+    "recall": 0.9162,
+    "qps": 22547.7,
+    "qps_min": 21624.4,
+    "qps_max": 22688.9
+   },
+   {
+    "ef": 38,
+    "recall": 0.9549,
+    "qps": 25667.7,
+    "qps_min": 18106.1,
+    "qps_max": 26853.6
+   },
+   {
+    "ef": 58,
+    "recall": 0.9775,
+    "qps": 18936.2,
+    "qps_min": 7727.8,
+    "qps_max": 19474.8
+   },
+   {
+    "ef": 88,
+    "recall": 0.9893,
+    "qps": 20374.7,
+    "qps_min": 20113.6,
+    "qps_max": 21866.6
+   },
+   {
+    "ef": 133,
+    "recall": 0.9954,
+    "qps": 15750.7,
+    "qps_min": 15698.6,
+    "qps_max": 16143.8
+   },
+   {
+    "ef": 200,
+    "recall": 0.998,
+    "qps": 11615.2,
+    "qps_min": 11145.0,
+    "qps_max": 11971.9
+   },
+   {
+    "ef": 301,
+    "recall": 0.9987,
+    "qps": 8664.7,
+    "qps_min": 8650.8,
+    "qps_max": 8672.0
+   },
+   {
+    "ef": 452,
+    "recall": 0.9991,
+    "qps": 6140.4,
+    "qps_min": 6130.0,
+    "qps_max": 6197.4
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

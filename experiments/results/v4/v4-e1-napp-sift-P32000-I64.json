@@ -1,0 +1,116 @@
+{
+ "run_id": "62e6790b-3fb9-46da-8dcc-f9dc78ae2d24",
+ "timestamp": "2026-08-25T15:42:28-0700",
+ "system": {
+  "name": "napp",
+  "version": "nmslib-2.1.2",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "numPivot": 32000,
+  "numPivotIndex": 64,
+  "reps": 3,
+  "threads": 8
+ },
+ "seed": 0,
+ "results": {
+  "build_s": 1050.6,
+  "rows": [
+   {
+    "numPivotSearch": 64,
+    "recall": 0.0,
+    "qps": 816.1,
+    "qps_min": 810.8,
+    "qps_max": 820.4
+   },
+   {
+    "numPivotSearch": 48,
+    "recall": 0.05,
+    "qps": 814.4,
+    "qps_min": 812.4,
+    "qps_max": 817.9
+   },
+   {
+    "numPivotSearch": 32,
+    "recall": 0.2999,
+    "qps": 807.7,
+    "qps_min": 805.7,
+    "qps_max": 810.7
+   },
+   {
+    "numPivotSearch": 24,
+    "recall": 0.5752,
+    "qps": 692.0,
+    "qps_min": 666.7,
+    "qps_max": 797.2
+   },
+   {
+    "numPivotSearch": 16,
+    "recall": 0.8676,
+    "qps": 654.6,
+    "qps_min": 650.4,
+    "qps_max": 654.8
+   },
+   {
+    "numPivotSearch": 12,
+    "recall": 0.9543,
+    "qps": 721.6,
+    "qps_min": 671.3,
+    "qps_max": 723.3
+   },
+   {
+    "numPivotSearch": 8,
+    "recall": 0.9906,
+    "qps": 671.3,
+    "qps_min": 670.5,
+    "qps_max": 672.2
+   },
+   {
+    "numPivotSearch": 6,
+    "recall": 0.9969,
+    "qps": 620.9,
+    "qps_min": 616.8,
+    "qps_max": 628.0
+   },
+   {
+    "numPivotSearch": 4,
+    "recall": 0.9989,
+    "qps": 505.6,
+    "qps_min": 503.1,
+    "qps_max": 516.3
+   },
+   {
+    "numPivotSearch": 3,
+    "recall": 0.9993,
+    "qps": 434.9,
+    "qps_min": 434.9,
+    "qps_max": 438.1
+   },
+   {
+    "numPivotSearch": 2,
+    "recall": 0.9994,
+    "qps": 372.7,
+    "qps_min": 372.4,
+    "qps_max": 374.5
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

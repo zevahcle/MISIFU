@@ -1,0 +1,87 @@
+{
+ "run_id": "40a76ead-c289-4181-ab0a-f6326be0a181",
+ "timestamp": "2026-08-27T09:04:36-0700",
+ "system": {
+  "name": "hnswlib",
+  "version": "0.8.0",
+  "index": "prebuilt deep100m_m32.hnsw (M=32)",
+  "commit": "8cad9ba",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "deep1b-queries",
+  "gt": "exact"
+ },
+ "hardware": {},
+ "config": {
+  "M": 32,
+  "ef_sweep": "20..4000",
+  "threads": 64,
+  "load_s": 207,
+  "saturation_rule": "dR<5e-4 not met at ef=4000; QPS-floor rule binds"
+ },
+ "seed": 100,
+ "results": {
+  "rows": [
+   {
+    "ef": 20,
+    "recall": 0.7565,
+    "qps": 51231
+   },
+   {
+    "ef": 50,
+    "recall": 0.8849,
+    "qps": 27599
+   },
+   {
+    "ef": 100,
+    "recall": 0.9468,
+    "qps": 15694
+   },
+   {
+    "ef": 200,
+    "recall": 0.9774,
+    "qps": 8538
+   },
+   {
+    "ef": 400,
+    "recall": 0.9906,
+    "qps": 4513
+   },
+   {
+    "ef": 800,
+    "recall": 0.9961,
+    "qps": 2357
+   },
+   {
+    "ef": 1200,
+    "recall": 0.9974,
+    "qps": 1616
+   },
+   {
+    "ef": 1800,
+    "recall": 0.9982,
+    "qps": 1103
+   },
+   {
+    "ef": 2700,
+    "recall": 0.9986,
+    "qps": 765
+   },
+   {
+    "ef": 4000,
+    "recall": 0.9989,
+    "qps": 540
+   }
+  ]
+ },
+ "macros": {},
+ "notes": "rows transcribed from campaign_logs/v4-hnsw100m-sat.log"
+}

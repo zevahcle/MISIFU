@@ -375,6 +375,161 @@ PYBIND11_MODULE(_misifu, mod) {
       "full-precision refine returns exact top-k of the survivors");
 
   mod.def(
+      "verify_topk_lists_sq_lm",
+      [](arr<uint8_t> CL, float lo, float scale, arr<float> X, arr<float> Q,
+         arr<uint32_t> postings, arr<uint64_t> starts, arr<uint32_t> terms,
+         uint32_t k, uint32_t R, unsigned n_threads) {
+        auto cb = CL.request(), xb = X.request(), qb = Q.request();
+        auto pb = postings.request(), sb = starts.request(),
+             tb = terms.request();
+        if (cb.ndim != 2 || xb.ndim != 2 || qb.ndim != 2 ||
+            cb.shape[1] != xb.shape[1] || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("CL, X, Q must be 2-d with equal dim");
+        if (uint64_t(cb.shape[0]) != uint64_t(pb.shape[0]))
+          throw std::invalid_argument("CL rows must equal #postings");
+        uint64_t nq = qb.shape[0];
+        uint32_t ks = uint32_t(tb.shape[1]);
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto evals = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* ev_ptr = static_cast<uint64_t*>(evals.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_lists_sq_lm(
+              static_cast<const uint8_t*>(cb.ptr), lo, scale,
+              static_cast<const float*>(xb.ptr), uint32_t(xb.shape[1]),
+              uint64_t(xb.shape[0]), static_cast<const float*>(qb.ptr), nq,
+              static_cast<const uint32_t*>(pb.ptr),
+              static_cast<const uint64_t*>(sb.ptr),
+              static_cast<const uint32_t*>(tb.ptr), ks, k, R, ids_ptr,
+              dist_ptr, ev_ptr, n_threads);
+        }
+        return py::make_tuple(ids, dist, evals);
+      },
+      py::arg("CL"), py::arg("lo"), py::arg("scale"), py::arg("X"),
+      py::arg("Q"), py::arg("postings"), py::arg("starts"), py::arg("terms"),
+      py::arg("k"), py::arg("R") = 100, py::arg("n_threads") = 0,
+      "List-major SQ8 streaming scan-serve: CL[i] is the u8 code of "
+      "postings[i]; each touched list is screened as a sequential stream, "
+      "keep top-R (deduped at heap entry), f32 refine returns the exact top-k");
+
+  mod.def(
+      "pack_sq4",
+      [](arr<uint8_t> C) {
+        auto cb = C.request();
+        if (cb.ndim != 2) throw std::invalid_argument("C must be 2-d");
+        const uint64_t n = cb.shape[0];
+        const uint32_t dim = uint32_t(cb.shape[1]);
+        const uint32_t bpr = misifu::sq4_bytes(dim);
+        auto out = py::array_t<uint8_t>({n, uint64_t(bpr)});
+        misifu::pack_sq4(static_cast<const uint8_t*>(cb.ptr), dim, n,
+                         static_cast<uint8_t*>(out.request().ptr));
+        return out;
+      },
+      py::arg("C"),
+      "Pack u8 codes (values 0..15, n x dim) into the 4-bit list-major "
+      "record layout of verify_topk_lists_sq4_lm (n x sq4_bytes(dim))");
+  mod.def("sq4_bytes", &misifu::sq4_bytes, py::arg("dim"));
+
+  mod.def(
+      "verify_topk_lists_sq4_lm",
+      [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
+         arr<float> Q, arr<uint32_t> postings, arr<uint64_t> starts,
+         arr<uint32_t> terms, uint32_t k, uint32_t R, unsigned n_threads) {
+        auto cb = CL4.request(), xb = X.request(), qb = Q.request();
+        auto lb = lo.request(), scb = scale.request();
+        auto pb = postings.request(), sb = starts.request(),
+             tb = terms.request();
+        if (xb.ndim != 2 || qb.ndim != 2 || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("X, Q must be 2-d with equal dim");
+        const uint32_t dim = uint32_t(xb.shape[1]);
+        if (cb.ndim != 2 || uint32_t(cb.shape[1]) != misifu::sq4_bytes(dim))
+          throw std::invalid_argument("CL4 must be n_rec x sq4_bytes(dim)");
+        if (uint64_t(cb.shape[0]) != uint64_t(pb.shape[0]))
+          throw std::invalid_argument("CL4 rows must equal #postings");
+        if (lb.shape[0] != dim || scb.shape[0] != dim)
+          throw std::invalid_argument("lo, scale must have dim entries");
+        uint64_t nq = qb.shape[0];
+        uint32_t ks = uint32_t(tb.shape[1]);
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto evals = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* ev_ptr = static_cast<uint64_t*>(evals.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_lists_sq4_lm(
+              static_cast<const uint8_t*>(cb.ptr),
+              static_cast<const float*>(lb.ptr),
+              static_cast<const float*>(scb.ptr),
+              static_cast<const float*>(xb.ptr), dim, uint64_t(xb.shape[0]),
+              static_cast<const float*>(qb.ptr), nq,
+              static_cast<const uint32_t*>(pb.ptr),
+              static_cast<const uint64_t*>(sb.ptr),
+              static_cast<const uint32_t*>(tb.ptr), ks, k, R, ids_ptr,
+              dist_ptr, ev_ptr, n_threads);
+        }
+        return py::make_tuple(ids, dist, evals);
+      },
+      py::arg("CL4"), py::arg("lo"), py::arg("scale"), py::arg("X"),
+      py::arg("Q"), py::arg("postings"), py::arg("starts"), py::arg("terms"),
+      py::arg("k"), py::arg("R") = 100, py::arg("n_threads") = 0,
+      "List-major packed 4-bit streaming scan-serve (per-dimension affine "
+      "codes, pack_sq4 layout): symmetric integer SSD screen keep top-R, "
+      "f32 refine returns the exact top-k");
+
+  mod.def(
+      "verify_topk_lists_sq4_lm_segs",
+      [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
+         arr<float> Q, arr<uint32_t> postings, arr<uint64_t> segs,
+         uint32_t k, uint32_t R, unsigned n_threads) {
+        auto cb = CL4.request(), xb = X.request(), qb = Q.request();
+        auto lb = lo.request(), scb = scale.request();
+        auto pb = postings.request(), gb = segs.request();
+        if (xb.ndim != 2 || qb.ndim != 2 || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("X, Q must be 2-d with equal dim");
+        const uint32_t dim = uint32_t(xb.shape[1]);
+        if (cb.ndim != 2 || uint32_t(cb.shape[1]) != misifu::sq4_bytes(dim))
+          throw std::invalid_argument("CL4 must be n_rec x sq4_bytes(dim)");
+        if (uint64_t(cb.shape[0]) != uint64_t(pb.shape[0]))
+          throw std::invalid_argument("CL4 rows must equal #postings");
+        if (lb.shape[0] != dim || scb.shape[0] != dim)
+          throw std::invalid_argument("lo, scale must have dim entries");
+        uint64_t nq = qb.shape[0];
+        if (gb.ndim != 3 || uint64_t(gb.shape[0]) != nq || gb.shape[2] != 2)
+          throw std::invalid_argument("segs must be nq x ks x 2");
+        uint32_t ks = uint32_t(gb.shape[1]);
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto evals = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* ev_ptr = static_cast<uint64_t*>(evals.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_lists_sq4_lm_segs(
+              static_cast<const uint8_t*>(cb.ptr),
+              static_cast<const float*>(lb.ptr),
+              static_cast<const float*>(scb.ptr),
+              static_cast<const float*>(xb.ptr), dim, uint64_t(xb.shape[0]),
+              static_cast<const float*>(qb.ptr), nq,
+              static_cast<const uint32_t*>(pb.ptr),
+              static_cast<const uint64_t*>(gb.ptr), ks, k, R, ids_ptr,
+              dist_ptr, ev_ptr, n_threads);
+        }
+        return py::make_tuple(ids, dist, evals);
+      },
+      py::arg("CL4"), py::arg("lo"), py::arg("scale"), py::arg("X"),
+      py::arg("Q"), py::arg("postings"), py::arg("segs"), py::arg("k"),
+      py::arg("R") = 100, py::arg("n_threads") = 0,
+      "Segment form of verify_topk_lists_sq4_lm: segs[q, t] = (start, end) "
+      "record range of the t-th segment of query q (rank prefixes of "
+      "rank-ordered lists; empty segments allowed)");
+
+  mod.def(
       "serve_blocks_sq",
       [](const std::string& blocks_path, arr<uint64_t> starts,
          uint64_t max_list, const std::string& x_path, uint64_t x_hdr,

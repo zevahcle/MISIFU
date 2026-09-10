@@ -1,0 +1,74 @@
+{
+ "run_id": "cc3ac14d-1ec4-4a3d-a556-f841569dd49f",
+ "timestamp": "2026-08-26T12:02:41-0700",
+ "system": {
+  "name": "misi",
+  "commit": "49a8727",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 2000,
+  "source": "deep1b-queries",
+  "gt": "exact"
+ },
+ "hardware": {},
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "inner": "graft",
+  "scoring": "idf",
+  "residency": "disk",
+  "merge": "radix",
+  "cgroup_memory_max": "8G",
+  "swap": "off",
+  "inputs_evicted": true,
+  "threads": "all",
+  "artifact": "/mnt/claude/graft-work/v4-artifacts/deep100m-u-s1"
+ },
+ "seed": 1,
+ "results": {
+  "load_s": 382.9,
+  "rows": [
+   {
+    "k_s": 64,
+    "C": 5000,
+    "recall": 0.9682,
+    "qps": 30.3,
+    "qps_min": 27.4,
+    "qps_max": 30.3,
+    "lat_ms_p50": 668.95,
+    "lat_ms_p99": 727.58
+   },
+   {
+    "k_s": 64,
+    "C": 10000,
+    "recall": 0.9829,
+    "qps": 15.7,
+    "qps_min": 15.7,
+    "qps_max": 15.7,
+    "lat_ms_p50": 1226.44,
+    "lat_ms_p99": 1301.97
+   },
+   {
+    "k_s": 128,
+    "C": 20000,
+    "recall": 0.9936,
+    "qps": 8.1,
+    "qps_min": 7.8,
+    "qps_max": 8.1,
+    "lat_ms_p50": 2513.48,
+    "lat_ms_p99": 2723.26
+   }
+  ],
+  "vm_hwm_gb": 7.864,
+  "cgroup_peak_gb": 8.0
+ },
+ "macros": {},
+ "notes": ""
+}

@@ -1,0 +1,62 @@
+{
+ "run_id": "209f9b01-5027-4c64-80af-dbac2b1bb6af",
+ "timestamp": "2026-08-25T20:08:16-0700",
+ "system": {
+  "name": "misi",
+  "commit": "49a8727",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 10000000,
+  "d": 96,
+  "metric": "l2",
+  "subset_rule": "prefix"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "deep1b-queries",
+  "gt": "exact"
+ },
+ "hardware": {},
+ "config": {
+  "alpha": 0.02,
+  "k_b": 128,
+  "inner": "graft",
+  "scoring": "idf",
+  "coverage_iters": 0,
+  "threads": "all"
+ },
+ "seed": 1,
+ "results": {
+  "build_s": 599.5,
+  "rows": [
+   {
+    "k_s": 64,
+    "C": 2000,
+    "recall": 0.9631,
+    "qps": 837.2
+   },
+   {
+    "k_s": 64,
+    "C": 5000,
+    "recall": 0.9851,
+    "qps": 636.4
+   },
+   {
+    "k_s": 64,
+    "C": 10000,
+    "recall": 0.9931,
+    "qps": 661.9
+   },
+   {
+    "k_s": 64,
+    "C": 20000,
+    "recall": 0.9969,
+    "qps": 588.8
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}
