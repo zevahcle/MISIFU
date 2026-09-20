@@ -100,3 +100,33 @@ def test_bias_and_code_dim_are_optional_and_validated():
     with pytest.raises(ValueError):
         _misifu.verify_topk_lists_sq4_lm_segs(CL4, lo, scale, Xa, Q, obj, segs,
                                               10, 40, 0, bias, Xa.shape[1] + 1)
+
+
+def test_pack_stream_matches_the_query_side_rounding():
+    """The build-side packer must quantize exactly as the serving kernels
+    quantize the query (half-up), or screen and codes disagree on ties."""
+    rng = np.random.default_rng(3)
+    n, d, nrec = 5000, 48, 50000
+    X = np.ascontiguousarray(np.hstack([rng.random((n, d), dtype=np.float32),
+                                        rng.random((n, 1), dtype=np.float32) * 3]), np.float32)
+    post = rng.integers(0, n, nrec).astype(np.uint32)
+    lo = X[:, :d].min(0).astype(np.float32)
+    scale = np.full(d, float((X[:, :d].max(0) - lo).max() / 15), np.float32)
+    codes, bias = _misifu.pack_stream(X, d, post, lo, scale, float(scale[0] ** 2), True, 0)
+    t = (X[post, :d] - lo) / scale
+    half_up = np.clip(np.floor(t + 0.5), 0, 15).astype(np.uint8)
+    assert np.array_equal(codes, _misifu.pack_sq4(half_up))
+    ref = np.floor(X[post, d].astype(np.float64) ** 2 / float(scale[0] ** 2) + 0.5)
+    assert np.array_equal(bias, ref.astype(np.uint32))
+
+
+def test_pack_stream_feeds_the_serving_kernel():
+    """a stream built by pack_stream serves the exact ip top-k, as the
+    numpy-built one does"""
+    X, Xa, Q, obj, segs, lo, scale, CL4, bias, d = _fixture()
+    codes2, bias2 = _misifu.pack_stream(Xa, d, obj, lo, scale, float(scale[0] ** 2), True, 0)
+    ids, _, _ = _misifu.verify_topk_lists_sq4_lm_segs(
+        codes2, lo, scale, Xa, Q, obj, segs, 10, len(obj), 0, bias2, d)
+    exact = np.argsort(-(X @ Q[:, :d].T), axis=0)[:10].T
+    for i in range(len(Q)):
+        assert set(ids[i].tolist()) == set(exact[i].tolist())

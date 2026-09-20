@@ -317,6 +317,44 @@ inline void pack_sq4(const uint8_t* C, uint32_t dim, uint64_t n,
     }
   }
 }
+// Build the list-major 4-bit stream in one parallel pass: for every posting
+// record, gather its object's row, quantize `code_dim` dimensions on the
+// affine grid (lo, scale), pack to nibbles, and -- for a MIPS sphere
+// augmentation -- record the query-independent term X[id][code_dim]^2 in code
+// units as the screen's per-record bias.
+//
+// Rounding is half-up (t + 0.5), identical to the query-side quantize of the
+// serving kernels; numpy's np.round is half-to-even, which differs on exact
+// ties (7 codes in 19.2M measured) -- build and query must share one rule.
+// This is the build-side counterpart of verify_topk_lists_sq4_lm_segs, and it
+// is the step that dominates artifact construction at scale: n*b random reads
+// of 4*xdim bytes. In numpy it is a single-threaded fancy-index gather (18.8k
+// records/s on a 307 GB base at 10^8); parallel over records it is bound by
+// the machine's random-gather bandwidth instead.
+inline void pack_stream(const float* X, uint32_t xdim, uint32_t code_dim,
+                        const uint32_t* postings, uint64_t nrec,
+                        const float* lo, const float* scale, float step2,
+                        uint8_t* out, uint32_t* bias, unsigned n_threads = 0) {
+  const uint32_t bpr = sq4_bytes(code_dim);
+  parallel_for(nrec, n_threads, [&](uint64_t a, uint64_t b) {
+    std::vector<uint8_t> c(code_dim);
+    for (uint64_t r = a; r < b; ++r) {
+      const float* xv = X + uint64_t(postings[r]) * xdim;
+      for (uint32_t j = 0; j < code_dim; ++j) {
+        const float t = (xv[j] - lo[j]) / scale[j];
+        c[j] = uint8_t(t < 0.f ? 0.f : (t > 15.f ? 15.f : t + 0.5f));
+      }
+      pack_sq4(c.data(), code_dim, 1, out + r * bpr);
+      if (bias) {
+        // in double: at 10^8 records a float32 rounding drift of one code
+        // unit is common, and the bias is compared against an integer SSD
+        const double a_x = xdim > code_dim ? double(xv[code_dim]) : 0.0;
+        bias[r] = uint32_t(a_x * a_x / double(step2) + 0.5);
+      }
+    }
+  });
+}
+
 // Integer SSD of a u8 query code (values 0..15, dim entries) against one
 // packed 4-bit record. NEON+UDOT: per 16 bytes (32 dims) one load, and,
 // shift, two |a-b|, two UDOT = 7 ops -- the same instruction count per

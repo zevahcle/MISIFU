@@ -483,6 +483,44 @@ PYBIND11_MODULE(_misifu, mod) {
       "f32 refine returns the exact top-k");
 
   mod.def(
+      "pack_stream",
+      [](arr<float> X, uint32_t code_dim, arr<uint32_t> postings, arr<float> lo,
+         arr<float> scale, float step2, bool want_bias, unsigned n_threads) {
+        auto xb = X.request(), pb = postings.request();
+        auto lb = lo.request(), sb = scale.request();
+        if (xb.ndim != 2) throw std::invalid_argument("X must be 2-d");
+        const uint32_t xdim = uint32_t(xb.shape[1]);
+        const uint32_t cd = code_dim ? code_dim : xdim;
+        if (cd > xdim) throw std::invalid_argument("code_dim exceeds X's dim");
+        if (lb.shape[0] != cd || sb.shape[0] != cd)
+          throw std::invalid_argument("lo, scale must have code_dim entries");
+        const uint64_t nrec = uint64_t(pb.shape[0]);
+        auto out = py::array_t<uint8_t>({nrec, uint64_t(misifu::sq4_bytes(cd))});
+        auto bias = py::array_t<uint32_t>(want_bias ? nrec : 0);
+        // resolve every buffer BEFORE dropping the GIL: request() touches
+        // Python objects
+        auto* out_ptr = static_cast<uint8_t*>(out.request().ptr);
+        auto* bias_ptr = want_bias ? static_cast<uint32_t*>(bias.request().ptr)
+                                   : nullptr;
+        const auto* x_ptr = static_cast<const float*>(xb.ptr);
+        const auto* p_ptr = static_cast<const uint32_t*>(pb.ptr);
+        const auto* lo_ptr = static_cast<const float*>(lb.ptr);
+        const auto* sc_ptr = static_cast<const float*>(sb.ptr);
+        {
+          py::gil_scoped_release nogil;
+          misifu::pack_stream(x_ptr, xdim, cd, p_ptr, nrec, lo_ptr, sc_ptr,
+                              step2, out_ptr, bias_ptr, n_threads);
+        }
+        return py::make_tuple(out, bias);
+      },
+      py::arg("X"), py::arg("code_dim"), py::arg("postings"), py::arg("lo"),
+      py::arg("scale"), py::arg("step2") = 1.0f, py::arg("bias") = false,
+      py::arg("n_threads") = 0,
+      "Build the list-major 4-bit stream for `postings` in one parallel pass "
+      "(gather, quantize, pack), optionally with the per-record MIPS bias "
+      "X[id][code_dim]^2 / step2. Returns (codes, bias).");
+
+  mod.def(
       "verify_topk_lists_sq4_lm_segs",
       [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
          arr<float> Q, arr<uint32_t> postings, arr<uint64_t> segs,
