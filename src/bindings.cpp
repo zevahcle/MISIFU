@@ -1,4 +1,5 @@
 #include <pybind11/numpy.h>
+#include <optional>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -485,19 +486,32 @@ PYBIND11_MODULE(_misifu, mod) {
       "verify_topk_lists_sq4_lm_segs",
       [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
          arr<float> Q, arr<uint32_t> postings, arr<uint64_t> segs,
-         uint32_t k, uint32_t R, unsigned n_threads) {
+         uint32_t k, uint32_t R, unsigned n_threads,
+         std::optional<arr<uint32_t>> bias, uint32_t code_dim) {
         auto cb = CL4.request(), xb = X.request(), qb = Q.request();
         auto lb = lo.request(), scb = scale.request();
         auto pb = postings.request(), gb = segs.request();
         if (xb.ndim != 2 || qb.ndim != 2 || xb.shape[1] != qb.shape[1])
           throw std::invalid_argument("X, Q must be 2-d with equal dim");
-        const uint32_t dim = uint32_t(xb.shape[1]);
+        const uint32_t xdim = uint32_t(xb.shape[1]);
+        // code_dim < xdim: the trailing coordinates of X are exact-only
+        // (the sphere augmentation of a MIPS reduction), carried in the
+        // screen by `bias` instead of being quantized.
+        const uint32_t dim = code_dim ? code_dim : xdim;
+        if (dim > xdim) throw std::invalid_argument("code_dim exceeds X's dim");
         if (cb.ndim != 2 || uint32_t(cb.shape[1]) != misifu::sq4_bytes(dim))
-          throw std::invalid_argument("CL4 must be n_rec x sq4_bytes(dim)");
+          throw std::invalid_argument("CL4 must be n_rec x sq4_bytes(code_dim)");
         if (uint64_t(cb.shape[0]) != uint64_t(pb.shape[0]))
           throw std::invalid_argument("CL4 rows must equal #postings");
         if (lb.shape[0] != dim || scb.shape[0] != dim)
-          throw std::invalid_argument("lo, scale must have dim entries");
+          throw std::invalid_argument("lo, scale must have code_dim entries");
+        const uint32_t* bias_ptr = nullptr;
+        if (bias) {
+          auto bb = bias->request();
+          if (uint64_t(bb.shape[0]) != uint64_t(pb.shape[0]))
+            throw std::invalid_argument("bias must have one entry per posting");
+          bias_ptr = static_cast<const uint32_t*>(bb.ptr);
+        }
         uint64_t nq = qb.shape[0];
         if (gb.ndim != 3 || uint64_t(gb.shape[0]) != nq || gb.shape[2] != 2)
           throw std::invalid_argument("segs must be nq x ks x 2");
@@ -518,16 +532,20 @@ PYBIND11_MODULE(_misifu, mod) {
               static_cast<const float*>(qb.ptr), nq,
               static_cast<const uint32_t*>(pb.ptr),
               static_cast<const uint64_t*>(gb.ptr), ks, k, R, ids_ptr,
-              dist_ptr, ev_ptr, n_threads);
+              dist_ptr, ev_ptr, n_threads, bias_ptr, xdim);
         }
         return py::make_tuple(ids, dist, evals);
       },
       py::arg("CL4"), py::arg("lo"), py::arg("scale"), py::arg("X"),
       py::arg("Q"), py::arg("postings"), py::arg("segs"), py::arg("k"),
       py::arg("R") = 100, py::arg("n_threads") = 0,
+      py::arg("bias") = py::none(), py::arg("code_dim") = 0,
       "Segment form of verify_topk_lists_sq4_lm: segs[q, t] = (start, end) "
       "record range of the t-th segment of query q (rank prefixes of "
-      "rank-ordered lists; empty segments allowed)");
+      "rank-ordered lists; empty segments allowed). Optional `bias` adds a "
+      "per-record constant to the screen's integer SSD and `code_dim` codes "
+      "only the leading dimensions of X (the rest stay exact, for the "
+      "query-independent term of a MIPS sphere augmentation).");
 
   mod.def(
       "serve_blocks_sq",

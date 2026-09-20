@@ -514,7 +514,18 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
                                       uint32_t ks, uint32_t k, uint32_t R,
                                       uint32_t* out_ids, float* out_d,
                                       uint64_t* out_evals,
-                                      unsigned n_threads) {
+                                      unsigned n_threads,
+                                      const uint32_t* bias = nullptr,
+                                      uint32_t xdim = 0) {
+  // bias: optional per-RECORD constant added to the screen's integer SSD
+  // (MIPS by sphere augmentation puts a query-independent term a_x^2 in the
+  // distance; quantizing it as a dimension is hopeless -- its range dwarfs
+  // the data dimensions' -- so it is carried as a bias in code units, read
+  // sequentially with the record instead of gathered per object).
+  // xdim: dimension of the f32 rows used for the exact refinement, when it
+  // exceeds the coded dimension (the augmented coordinate is stored exactly
+  // in X and is zero in Q, so the refined order is the exact ip order).
+  if (xdim == 0) xdim = dim;
   if (R < k) R = k;
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
     std::vector<uint64_t> seen((n + 63) / 64, 0);
@@ -531,7 +542,7 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
     for (uint64_t qi = qb; qi < qe; ++qi) {
       for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
       touched.clear();
-      const float* qv = Q + qi * dim;
+      const float* qv = Q + qi * xdim;
       quantize(qv, qc.data());
       screen.clear();
       uint64_t evals = 0;
@@ -553,7 +564,8 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
             for (uint32_t c = 0; c < 8; ++c) __builtin_prefetch(nx + c * 64);
           }
           for (uint64_t i = s; i < e; ++i, cv += bpr) {
-            const uint32_t d = ScreenT<D>::ssd(qc.data(), cv, dim);
+            uint32_t d = ScreenT<D>::ssd(qc.data(), cv, dim);
+            if (bias) d += bias[i];
             if (d >= worst) continue;    // worst = UINT32_MAX until R held
             const uint32_t id = postings[i];
             const uint64_t w = seen[id >> 6], b = 1ull << (id & 63);
@@ -573,9 +585,9 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
       heap.clear();
       for (uint64_t p : screen) {
         const uint32_t id = uint32_t(p);
-        const float* xv = X + uint64_t(id) * dim;
+        const float* xv = X + uint64_t(id) * xdim;
         float d = 0.f;
-        for (uint32_t j = 0; j < dim; ++j) {
+        for (uint32_t j = 0; j < xdim; ++j) {
           float t2 = qv[j] - xv[j];
           d += t2 * t2;
         }
@@ -682,7 +694,9 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
                                           uint32_t k, uint32_t R,
                                           uint32_t* out_ids, float* out_d,
                                           uint64_t* out_evals,
-                                          unsigned n_threads = 0) {
+                                          unsigned n_threads = 0,
+                                          const uint32_t* bias = nullptr,
+                                          uint32_t xdim = 0) {
   auto quantize = [&](const float* qv, uint8_t* qc) {
     for (uint32_t j = 0; j < dim; ++j) {
       float t = (qv[j] - lo[j]) / scale[j];
@@ -695,7 +709,8 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
   };
   verify_topk_lists_lm_impl<ScreenU4>(CL4, sq4_bytes(dim), quantize, X, dim,
                                       n, Q, nq, postings, seg, ks, k, R,
-                                      out_ids, out_d, out_evals, n_threads);
+                                      out_ids, out_d, out_evals, n_threads,
+                                      bias, xdim);
 }
 
 // Disk serving (SOLO, disk serving): posting-ordered leaf blocks on storage.
