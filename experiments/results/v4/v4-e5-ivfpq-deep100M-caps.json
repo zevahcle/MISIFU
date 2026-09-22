@@ -1,0 +1,291 @@
+{
+ "run_id": "a14aa7c3-f212-4452-abca-914aa26c9e9f",
+ "timestamp": "2026-09-22T11:16:22-0700",
+ "system": {
+  "name": "ivfpq",
+  "index": "faiss IndexIVFPQ nlist=16384 m=48 nbits=8, mmapped (IO_FLAG_MMAP)",
+  "commit": "4836b74",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "query.public.10K.fbin",
+  "gt": "deep-100M.ibin"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "protocol": "E5",
+  "nlist": 16384,
+  "m_pq": 48,
+  "nbits": 8,
+  "train_sample": 2000000,
+  "threads": 32,
+  "k": 10,
+  "swap": "off",
+  "bytes_per_object": 56.1
+ },
+ "seed": 1,
+ "results": {
+  "rows": [
+   {
+    "system": "ivfpq",
+    "cap": "1G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 265.7,
+    "peak_gb": 1.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "1G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 68.4,
+    "peak_gb": 1.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "1G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 17.6,
+    "peak_gb": 1.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "1G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 4.5,
+    "peak_gb": 1.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "2G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 360.2,
+    "peak_gb": 2.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "2G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 91.6,
+    "peak_gb": 2.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "2G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 23.2,
+    "peak_gb": 2.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "2G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 6.0,
+    "peak_gb": 2.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "4G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 810.2,
+    "peak_gb": 4.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "4G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 209.4,
+    "peak_gb": 4.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "4G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 57.0,
+    "peak_gb": 4.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "4G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 15.4,
+    "peak_gb": 4.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "6G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 3009.5,
+    "peak_gb": 6.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "6G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 1896.1,
+    "peak_gb": 6.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "6G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 602.1,
+    "peak_gb": 6.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "6G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 177.5,
+    "peak_gb": 6.0,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "8G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 2903.6,
+    "peak_gb": 6.029,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "8G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 2276.3,
+    "peak_gb": 6.052,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "8G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 649.5,
+    "peak_gb": 6.067,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "8G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 181.9,
+    "peak_gb": 6.112,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "12G",
+    "nprobe": 8,
+    "recall": 0.7357,
+    "qps": 3078.4,
+    "peak_gb": 6.03,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "12G",
+    "nprobe": 32,
+    "recall": 0.8447,
+    "qps": 2270.3,
+    "peak_gb": 6.052,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "12G",
+    "nprobe": 128,
+    "recall": 0.8711,
+    "qps": 651.0,
+    "peak_gb": 6.066,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   },
+   {
+    "system": "ivfpq",
+    "cap": "12G",
+    "nprobe": 512,
+    "recall": 0.8747,
+    "qps": 182.1,
+    "peak_gb": 6.112,
+    "bytes_per_object": 56.1,
+    "status": "ok"
+   }
+  ],
+  "oom": [],
+  "ran_at_gb": 1.0,
+  "died_at_gb": null,
+  "ceiling": 0.8747
+ },
+ "macros": {
+  "capped/ivfpq/ran-at-gb": 1.0,
+  "capped/ivfpq/bytes-per-object": 56.1,
+  "capped/ivfpq/ceiling": 0.8747
+ },
+ "notes": "The one baseline that runs at 1 GB. Its limit is not memory but the code: PQ distances are the final score, not a screen, so recall saturates near 0.87 however many lists are probed -- the same ceiling SPANN's Int8 scorer hits at 0.9561 (sec:compare)."
+}

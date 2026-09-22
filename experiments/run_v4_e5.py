@@ -110,15 +110,19 @@ def main():
             idx.query(Q[qi], k=10, k_s=ks, C=C, scoring="idf")
             lat.append(time.perf_counter() - t)
         lat = np.sort(np.array(lat)) * 1000
-        rows.append(dict(
-            k_s=ks, C=C, recall=round(rec, 4),
-            qps=round(qs[len(qs) // 2], 1),
-            qps_min=round(qs[0], 1), qps_max=round(qs[-1], 1),
-            lat_ms_p50=round(float(lat[len(lat) // 2]), 2),
-            lat_ms_p99=round(float(lat[int(len(lat) * 0.99) - 1]), 2)))
+        # --lat-nq 0 skips the serial pass (a cap tight enough to make it
+        # cost more than the throughput measurement it accompanies)
+        row = dict(k_s=ks, C=C, recall=round(rec, 4),
+                   qps=round(qs[len(qs) // 2], 1),
+                   qps_min=round(qs[0], 1), qps_max=round(qs[-1], 1))
+        if len(lat):
+            row["lat_ms_p50"] = round(float(lat[len(lat) // 2]), 2)
+            row["lat_ms_p99"] = round(float(lat[int(len(lat) * 0.99) - 1]), 2)
+        rows.append(row)
+        lat_s = (f" p50={row['lat_ms_p50']}ms p99={row['lat_ms_p99']}ms"
+                 if len(lat) else "")
         print(f"[{args.budget}] ks={ks} C={C}: r={rec:.4f} "
-              f"qps={qs[len(qs)//2]:.0f} p50={rows[-1]['lat_ms_p50']}ms "
-              f"p99={rows[-1]['lat_ms_p99']}ms", flush=True)
+              f"qps={qs[len(qs)//2]:.0f}{lat_s}", flush=True)
 
     results = {"load_s": round(load_s, 1), "rows": rows,
                "vm_hwm_gb": vmhwm_gb(), "cgroup_peak_gb": cgroup_peak_gb()}

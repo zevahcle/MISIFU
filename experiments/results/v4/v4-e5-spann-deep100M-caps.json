@@ -1,0 +1,242 @@
+{
+ "run_id": "b5eff25b-18db-4c25-8aaf-1a18e55b74b5",
+ "timestamp": "2026-09-22T11:16:22-0700",
+ "system": {
+  "name": "spann",
+  "index": "SPTAG ssdserving, rebuilt 2026-09-22 (head 5.6 GB + head vectors 4.1 GB resident, 226 GB posting lists on SSD)",
+  "commit": "4836b74",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 100000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "query.public.10K.fbin",
+  "gt": "deep-100M.ibin"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "protocol": "E5",
+  "threads": 32,
+  "internal_result_num": 64,
+  "result_num": 10,
+  "vector_path": "blanked (the harness's own grading load, not SPANN's serving path)",
+  "swap": "off",
+  "bytes_per_object": 80
+ },
+ "seed": 0,
+ "results": {
+  "rows": [
+   {
+    "system": "spann",
+    "cap": "8G",
+    "sir": 64,
+    "threads": 32,
+    "recall": 0.908562,
+    "qps": 1423.89,
+    "peak_gb": 8.0,
+    "wall_s": 33.8,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "8G",
+    "sir": 512,
+    "threads": 32,
+    "recall": 0.99109,
+    "qps": 185.39,
+    "peak_gb": 8.0,
+    "wall_s": 80.9,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "10G",
+    "sir": 64,
+    "threads": 32,
+    "recall": 0.908562,
+    "qps": 1423.69,
+    "peak_gb": 10.0,
+    "wall_s": 33.1,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "10G",
+    "sir": 512,
+    "threads": 32,
+    "recall": 0.99109,
+    "qps": 185.18,
+    "peak_gb": 10.0,
+    "wall_s": 80.8,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "12G",
+    "sir": 64,
+    "threads": 32,
+    "recall": 0.908562,
+    "qps": 1425.52,
+    "peak_gb": 12.0,
+    "wall_s": 32.7,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "12G",
+    "sir": 512,
+    "threads": 32,
+    "recall": 0.99109,
+    "qps": 184.87,
+    "peak_gb": 12.0,
+    "wall_s": 80.9,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "12G",
+    "sir": 2048,
+    "threads": 32,
+    "recall": 0.99814,
+    "qps": 46.65,
+    "peak_gb": 12.0,
+    "wall_s": 242.9,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "16G",
+    "sir": 64,
+    "threads": 32,
+    "recall": 0.908562,
+    "qps": 1402.33,
+    "peak_gb": 12.263,
+    "wall_s": 33.3,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "16G",
+    "sir": 512,
+    "threads": 32,
+    "recall": 0.99109,
+    "qps": 181.63,
+    "peak_gb": 13.178,
+    "wall_s": 82.6,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "16G",
+    "sir": 2048,
+    "threads": 32,
+    "recall": 0.99814,
+    "qps": 47.32,
+    "peak_gb": 16.0,
+    "wall_s": 239.9,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "24G",
+    "sir": 64,
+    "threads": 32,
+    "recall": 0.908562,
+    "qps": 1437.61,
+    "peak_gb": 12.262,
+    "wall_s": 32.8,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "24G",
+    "sir": 512,
+    "threads": 32,
+    "recall": 0.99109,
+    "qps": 185.6,
+    "peak_gb": 13.179,
+    "wall_s": 80.8,
+    "status": "ok"
+   },
+   {
+    "system": "spann",
+    "cap": "24G",
+    "sir": 2048,
+    "threads": 32,
+    "recall": 0.99814,
+    "qps": 47.33,
+    "peak_gb": 16.344,
+    "wall_s": 239.6,
+    "status": "ok"
+   }
+  ],
+  "oom": [
+   {
+    "cap": "1G",
+    "sir": 512,
+    "rc": 143
+   },
+   {
+    "cap": "2G",
+    "sir": 512,
+    "rc": 143
+   },
+   {
+    "cap": "4G",
+    "sir": 64,
+    "rc": 143
+   },
+   {
+    "cap": "4G",
+    "sir": 512,
+    "rc": 143
+   },
+   {
+    "cap": "4G",
+    "sir": 2048,
+    "rc": 143
+   },
+   {
+    "cap": "6G",
+    "sir": 64,
+    "rc": 143
+   },
+   {
+    "cap": "6G",
+    "sir": 512,
+    "rc": 143
+   },
+   {
+    "cap": "6G",
+    "sir": 2048,
+    "rc": 143
+   },
+   {
+    "cap": "8G",
+    "sir": 2048,
+    "rc": 143
+   },
+   {
+    "cap": "10G",
+    "sir": 2048,
+    "rc": 143
+   }
+  ],
+  "ran_at_gb": 8.0,
+  "died_at_gb": 6.0
+ },
+ "macros": {
+  "capped/spann/ran-at-gb": 8.0,
+  "capped/spann/died-at-gb": 6.0,
+  "capped/spann/bytes-per-object": 80
+ },
+ "notes": "Cap sweep on the E5 protocol. SPANN's surplus above its floor is page cache, so it degrades gracefully: at SIR 512 it serves 0.9911 at essentially the same rate under an 8 GB cap as uncapped. What it cannot do is run below that floor."
+}
