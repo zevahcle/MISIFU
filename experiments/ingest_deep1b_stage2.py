@@ -43,7 +43,18 @@ def main(dirname):
         rows.append(r)
     rows.sort(key=lambda r: (r["k_s"], r["R"], not r["sorted_lists"]))
 
-    two = {(r["k_s"], r["R"]): r for r in rows if not r["cascade"]}
+    two = {(r["k_s"], r["R"]): r for r in rows
+           if not r["cascade"] and r.get("io_path", "mmap") == "mmap"}
+    pre = {(r["k_s"], r["R"]): r for r in rows if r.get("io_path") == "pread"}
+    io_path_effect = [
+        {"k_s": k[0], "R": k[1],
+         "recall_mmap": two[k]["recall"], "recall_pread": pre[k]["recall"],
+         "qps_mmap": two[k]["qps"], "qps_pread": pre[k]["qps"],
+         "scan_ms_mmap": two[k]["scan_ms_per_query"],
+         "scan_ms_pread": pre[k]["scan_ms_per_query"],
+         "io_mb_per_query": pre[k]["io_mb_per_query"],
+         "gain": round(pre[k]["qps"] / two[k]["qps"], 3)}
+        for k in sorted(set(pre) & set(two))]
     casc = {(r["k_s"], r["R"], r["R2"]): r for r in rows if r["cascade"]}
     cascade_effect = [
         {"k_s": k[0], "R": k[1], "R2": k[2],
@@ -68,12 +79,17 @@ def main(dirname):
                 "residency": "disk (rotational array)",
                 "stream_gb": 358, "obj_gb": 30, "router_gb": 9.65},
         results={"rows": rows, "cascade_effect": cascade_effect,
+                 "io_path_effect": io_path_effect,
                  "certificate": [{"nq": k[0], "k_s": k[1], "coverage": v}
                                  for k, v in sorted(CERT.items())]},
         seed=1,
         macros={"deep1b/recall-ks512": two[(512, 2000)]["recall"],
                 "deep1b/qps-ks512": two[(512, 2000)]["qps"],
                 "deep1b/qps-ks512-cascade": casc[(512, 2000, 64)]["qps"],
+                "deep1b/qps-ks512-pread": pre[(512, 2000)]["qps"],
+                "deep1b/qps-ks512-r500-pread": pre[(512, 500)]["qps"],
+                "deep1b/recall-ks512-r500": pre[(512, 500)]["recall"],
+                "deep1b/io-mb-ks512": pre[(512, 2000)]["io_mb_per_query"],
                 "deep1b/recall-ks256": two[(256, 2000)]["recall"],
                 "deep1b/qps-ks256-cascade": casc[(256, 2000, 64)]["qps"],
                 "deep1b/router-gb": 9.65,
@@ -88,7 +104,16 @@ def main(dirname):
               "array on pages nobody asked for -- worth 2.3x at R=2000 and "
               "4.9x at R=8000. Only these madvised rows are comparable. With "
               "readahead fixed the refine costs 0.0149 ms/candidate (8.7x "
-              "cheaper) and the scan, not the refine, is 74% of the query.")
+              "cheaper) and the scan, not the refine, is 74% of the query. "
+              "serve_stream_sq4_segs then reads the identical artifact with "
+              "counted preads instead of through the mapping: same answers, "
+              "1.9-3.4x the throughput, and the scan drops to 12.3 ms -- the "
+              "device floor. Routing is now 29% of the query, which is what "
+              "stage 3 addresses.")
+    for c in io_path_effect:
+        print(f"  ks={c['k_s']} R={c['R']}: mmap {c['qps_mmap']} -> pread "
+              f"{c['qps_pread']} qps ({c['gain']}x), recall "
+              f"{c['recall_mmap']} / {c['recall_pread']}")
     for c in cascade_effect:
         print(f"  ks={c['k_s']} R={c['R']} R2={c['R2']}: "
               f"{c['qps_two_stage']} -> {c['qps_cascade']} qps ({c['gain']}x), "

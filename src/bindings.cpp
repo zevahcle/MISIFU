@@ -606,6 +606,66 @@ PYBIND11_MODULE(_misifu, mod) {
       "gathers from R to R2 -- worth it when C8 is on faster storage than X.");
 
   mod.def(
+      "serve_stream_sq4_segs",
+      [](const std::string& cl_path, uint64_t cl_hdr,
+         const std::string& obj_path, uint64_t obj_hdr,
+         const std::string& x_path, uint64_t x_hdr, arr<float> lo,
+         arr<float> scale, uint32_t dim, arr<float> Q, arr<uint64_t> segs,
+         uint32_t k, uint32_t R, uint64_t max_seg, uint64_t n_objects,
+         unsigned n_threads) {
+        auto qb = Q.request(), gb = segs.request();
+        auto lb = lo.request(), scb = scale.request();
+        if (qb.ndim != 2 || uint32_t(qb.shape[1]) != dim)
+          throw std::invalid_argument("Q must be [nq, dim]");
+        if (lb.shape[0] != dim || scb.shape[0] != dim)
+          throw std::invalid_argument("lo, scale must have dim entries");
+        uint64_t nq = qb.shape[0];
+        if (gb.ndim != 3 || uint64_t(gb.shape[0]) != nq || gb.shape[2] != 2)
+          throw std::invalid_argument("segs must be nq x ks x 2");
+        uint32_t ks = uint32_t(gb.shape[1]);
+        int fdc = open(cl_path.c_str(), O_RDONLY);
+        int fdo = open(obj_path.c_str(), O_RDONLY);
+        int fdx = open(x_path.c_str(), O_RDONLY);
+        if (fdc < 0 || fdo < 0 || fdx < 0) {
+          if (fdc >= 0) close(fdc);
+          if (fdo >= 0) close(fdo);
+          if (fdx >= 0) close(fdx);
+          throw std::runtime_error("open failed");
+        }
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto io = py::array_t<uint64_t>(nq);
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        auto* io_ptr = static_cast<uint64_t*>(io.request().ptr);
+        const auto* q_ptr = static_cast<const float*>(qb.ptr);
+        const auto* g_ptr = static_cast<const uint64_t*>(gb.ptr);
+        const auto* l_ptr = static_cast<const float*>(lb.ptr);
+        const auto* s_ptr = static_cast<const float*>(scb.ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::serve_stream_sq4_segs(fdc, cl_hdr, fdo, obj_hdr, fdx, x_hdr,
+                                        l_ptr, s_ptr, dim, q_ptr, nq, g_ptr,
+                                        ks, k, R, max_seg, n_objects, ids_ptr,
+                                        dist_ptr, io_ptr, n_threads);
+        }
+        close(fdc);
+        close(fdo);
+        close(fdx);
+        return py::make_tuple(ids, dist, io);
+      },
+      py::arg("cl_path"), py::arg("cl_hdr"), py::arg("obj_path"),
+      py::arg("obj_hdr"), py::arg("x_path"), py::arg("x_hdr"), py::arg("lo"),
+      py::arg("scale"), py::arg("dim"), py::arg("Q"), py::arg("segs"),
+      py::arg("k"), py::arg("R") = 100, py::arg("max_seg") = 0,
+      py::arg("n_objects") = 0, py::arg("n_threads") = 0,
+      "Explicit-pread serving over the SAME rank-ordered SQ4 list-major "
+      "stream verify_topk_lists_sq4_lm_segs maps: counted preads of each "
+      "segment's codes and ids into thread-local buffers, int screen keep-R, "
+      "f32 refine by pread in id order. Returns (ids, dist, io_bytes per "
+      "query).");
+
+  mod.def(
       "serve_blocks_sq",
       [](const std::string& blocks_path, arr<uint64_t> starts,
          uint64_t max_list, const std::string& x_path, uint64_t x_hdr,

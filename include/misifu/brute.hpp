@@ -820,6 +820,136 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
 // allowed; collapsed before refine), then pread the survivors' f32
 // rows and return the exact top-k. IO is explicit and counted.
 // Deterministic (screen ties by id; refine ties by id).
+// Explicit-pread twin of verify_topk_lists_sq4_lm_segs: the SAME artifact
+// (rank-ordered SQ4 list-major stream + its object-id array), read with
+// counted preads into thread-local buffers instead of through the mapping.
+//
+// At 10^9 under a 16 GB cap the mapped path scans at 211 MB/s while a pread
+// of the identical segments reaches 1,020 MB/s on the same array (LOG
+// 2026-09-24 c). A fault services one page at a time and, when the cgroup is
+// full, must reclaim one first; a pread asks for the whole segment at once
+// and lands it in anonymous memory the cap already accounts for. The scan
+// knows every segment it wants before the query starts, so nothing is lost
+// by asking explicitly -- which is the same property the architecture claims
+// everywhere else, spent here on the syscall instead of the page table.
+//
+// max_seg is the longest segment in records; the caller has it from the
+// layout (rs[:, b] - rs[:, 0]).max()).
+inline void serve_stream_sq4_segs(int fd_cl, uint64_t cl_hdr, int fd_obj,
+                                  uint64_t obj_hdr, int fd_x, uint64_t x_hdr,
+                                  const float* lo, const float* scale,
+                                  uint32_t dim, const float* Q, uint64_t nq,
+                                  const uint64_t* segs, uint32_t ks,
+                                  uint32_t k, uint32_t R, uint64_t max_seg,
+                                  uint64_t n_for_dedupe, uint32_t* out_ids,
+                                  float* out_d, uint64_t* out_io,
+                                  unsigned n_threads = 0) {
+  if (R < k) R = k;
+  const uint32_t bpr = sq4_bytes(dim);
+  parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
+    std::vector<uint8_t> buf(max_seg * bpr);
+    std::vector<uint32_t> ids(max_seg);
+    std::vector<uint8_t> qc(dim);
+    std::vector<float> row(dim);
+    std::vector<uint64_t> screen;
+    screen.reserve(R + 1);
+    // dedupe before the R-heap: a near neighbour is the most duplicated
+    // object across touched lists, so an undeduped heap fills with copies
+    // of the few closest ids and drops true neighbours below the cut
+    std::vector<uint64_t> seen((n_for_dedupe + 63) / 64, 0);
+    std::vector<uint32_t> touched;
+    touched.reserve(1 << 16);
+    std::vector<uint32_t> surv;
+    std::vector<std::pair<float, uint32_t>> heap;
+    auto worse = [](const std::pair<float, uint32_t>& a,
+                    const std::pair<float, uint32_t>& b) {
+      return a.first != b.first ? a.first < b.first : a.second < b.second;
+    };
+    auto read_all = [](int fd, uint8_t* dst, uint64_t bytes, uint64_t off) {
+      uint64_t got = 0;
+      while (got < bytes) {
+        ssize_t r = pread(fd, dst + got, bytes - got, (off_t)(off + got));
+        if (r <= 0) break;
+        got += (uint64_t)r;
+      }
+      return got;
+    };
+    for (uint64_t qi = qb; qi < qe; ++qi) {
+      for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
+      touched.clear();
+      const float* qv = Q + qi * dim;
+      for (uint32_t j = 0; j < dim; ++j) {
+        float t = (qv[j] - lo[j]) / scale[j];
+        qc[j] = uint8_t(t < 0.f ? 0.f : (t > 15.f ? 15.f : t + 0.5f));
+      }
+      screen.clear();
+      uint64_t io = 0;
+      dispatch_dim(dim, [&](auto DC) {
+        constexpr uint32_t D = decltype(DC)::value;
+        uint32_t worst = uint32_t(-1);
+        for (uint32_t t = 0; t < ks; ++t) {
+          const uint64_t* sp = segs + (qi * ks + t) * 2;
+          const uint64_t s = sp[0], e = sp[1];
+          if (e <= s) continue;
+          uint64_t nrec = e - s;
+          if (nrec > max_seg) nrec = max_seg;      // caller under-reported
+          io += read_all(fd_cl, buf.data(), nrec * bpr, cl_hdr + s * bpr);
+          io += read_all(fd_obj, (uint8_t*)ids.data(), nrec * 4,
+                         obj_hdr + s * 4);
+          const uint8_t* cv = buf.data();
+          for (uint64_t i = 0; i < nrec; ++i, cv += bpr) {
+            uint32_t d = ssd_u4_t<D>(qc.data(), cv, dim);
+            if (d >= worst) continue;
+            const uint32_t id = ids[i];
+            const uint64_t w = seen[id >> 6], bset = 1ull << (id & 63);
+            if (w & bset) continue;
+            seen[id >> 6] = w | bset;
+            touched.push_back(id);
+            screen.push_back((uint64_t(d) << 32) | id);
+            std::push_heap(screen.begin(), screen.end());
+            if (screen.size() > R) {
+              std::pop_heap(screen.begin(), screen.end());
+              screen.pop_back();
+            }
+            if (screen.size() == R) worst = uint32_t(screen.front() >> 32);
+          }
+        }
+      });
+      surv.clear();
+      for (uint64_t pk : screen) surv.push_back(uint32_t(pk));
+      std::sort(surv.begin(), surv.end());          // refine in id order
+      heap.clear();
+      for (uint32_t id : surv) {
+        const uint64_t bytes = uint64_t(dim) * 4;
+        io += read_all(fd_x, (uint8_t*)row.data(), bytes,
+                       x_hdr + uint64_t(id) * bytes);
+        float d = 0.f;
+        for (uint32_t j = 0; j < dim; ++j) {
+          float t2 = qv[j] - row[j];
+          d += t2 * t2;
+        }
+        std::pair<float, uint32_t> pr{d, id};
+        if (heap.size() < k) {
+          heap.push_back(pr);
+          std::push_heap(heap.begin(), heap.end(), worse);
+        } else if (worse(pr, heap.front())) {
+          std::pop_heap(heap.begin(), heap.end(), worse);
+          heap.back() = pr;
+          std::push_heap(heap.begin(), heap.end(), worse);
+        }
+      }
+      std::sort_heap(heap.begin(), heap.end(), worse);
+      for (uint32_t i = 0; i < k; ++i) {
+        bool have = i < heap.size();
+        out_ids[qi * k + i] = have ? heap[i].second : uint32_t(-1);
+        out_d[qi * k + i] = have ? heap[i].first
+                                 : std::numeric_limits<float>::infinity();
+      }
+      if (out_io) out_io[qi] = io;
+    }
+  });
+}
+
 inline void serve_blocks_sq(int fd_blocks, const uint64_t* starts,
                             uint64_t max_list, int fd_x, uint64_t x_hdr,
                             float lo, float scale, uint32_t dim,
