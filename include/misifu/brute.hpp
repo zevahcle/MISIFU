@@ -554,7 +554,10 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
                                       uint64_t* out_evals,
                                       unsigned n_threads,
                                       const uint32_t* bias = nullptr,
-                                      uint32_t xdim = 0) {
+                                      uint32_t xdim = 0,
+                                      const uint8_t* C8 = nullptr,
+                                      float lo8 = 0.f, float scale8 = 1.f,
+                                      uint32_t R2 = 0) {
   // bias: optional per-RECORD constant added to the screen's integer SSD
   // (MIPS by sphere augmentation puts a query-independent term a_x^2 in the
   // distance; quantizing it as a dimension is hopeless -- its range dwarfs
@@ -563,15 +566,26 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
   // xdim: dimension of the f32 rows used for the exact refinement, when it
   // exceeds the coded dimension (the augmented coordinate is stored exactly
   // in X and is zero in Q, so the refined order is the exact ip order).
+  // C8: optional OBJECT-major 8-bit codes (n x dim, global affine lo8/scale8)
+  // interposed between the screen and the exact refine. The screen reads the
+  // stream sequentially and is cheap; the refine gathers f32 rows by object
+  // id and is not, so at 10^9 it is 94% of the query (LOG 2026-09-24). The
+  // middle stage cuts the number of f32 gathers from R to R2 at the cost of
+  // R gathers from an array 4x smaller -- worth it only when C8 lives on
+  // faster storage than X, which is exactly the case it exists for.
   if (xdim == 0) xdim = dim;
+  if (C8 && R2 == 0) R2 = k;
+  if (C8 && R2 < k) R2 = k;
   if (R < k) R = k;
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
     std::vector<uint64_t> seen((n + 63) / 64, 0);
     std::vector<uint32_t> touched;
     touched.reserve(1 << 12);
     std::vector<uint8_t> qc(dim);
-    std::vector<uint64_t> screen;
+    std::vector<uint8_t> q8(C8 ? dim : 0);
+    std::vector<uint64_t> screen, mid;
     screen.reserve(R + 1);
+    if (C8) mid.reserve(R2 + 1);
     std::vector<std::pair<float, uint32_t>> heap;
     auto worse = [](const std::pair<float, uint32_t>& a,
                     const std::pair<float, uint32_t>& b) {
@@ -620,6 +634,50 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
           }
         }
       });
+      if (C8) {
+        for (uint32_t j = 0; j < dim; ++j) {
+          float t = (qv[j] - lo8) / scale8;
+          q8[j] = uint8_t(t < 0.f ? 0.f : (t > 255.f ? 255.f : t + 0.5f));
+        }
+        mid.clear();
+        dispatch_dim(dim, [&](auto DC) {
+          constexpr uint32_t D = decltype(DC)::value;
+          for (uint64_t p : screen) {
+            const uint32_t id = uint32_t(p);
+            const uint32_t d8 =
+                ssd_u8_t<D>(q8.data(), C8 + uint64_t(id) * dim, dim);
+            mid.push_back((uint64_t(d8) << 32) | id);
+            std::push_heap(mid.begin(), mid.end());
+            if (mid.size() > R2) {
+              std::pop_heap(mid.begin(), mid.end());
+              mid.pop_back();
+            }
+          }
+        });
+        screen.swap(mid);
+      }
+      if (C8) {
+        for (uint32_t j = 0; j < dim; ++j) {
+          float t = (qv[j] - lo8) / scale8;
+          q8[j] = uint8_t(t < 0.f ? 0.f : (t > 255.f ? 255.f : t + 0.5f));
+        }
+        mid.clear();
+        dispatch_dim(dim, [&](auto DC) {
+          constexpr uint32_t D = decltype(DC)::value;
+          for (uint64_t p : screen) {
+            const uint32_t id = uint32_t(p);
+            const uint32_t d8 =
+                ssd_u8_t<D>(q8.data(), C8 + uint64_t(id) * dim, dim);
+            mid.push_back((uint64_t(d8) << 32) | id);
+            std::push_heap(mid.begin(), mid.end());
+            if (mid.size() > R2) {
+              std::pop_heap(mid.begin(), mid.end());
+              mid.pop_back();
+            }
+          }
+        });
+        screen.swap(mid);
+      }
       heap.clear();
       for (uint64_t p : screen) {
         const uint32_t id = uint32_t(p);
@@ -734,7 +792,10 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
                                           uint64_t* out_evals,
                                           unsigned n_threads = 0,
                                           const uint32_t* bias = nullptr,
-                                          uint32_t xdim = 0) {
+                                          uint32_t xdim = 0,
+                                          const uint8_t* C8 = nullptr,
+                                          float lo8 = 0.f, float scale8 = 1.f,
+                                          uint32_t R2 = 0) {
   auto quantize = [&](const float* qv, uint8_t* qc) {
     for (uint32_t j = 0; j < dim; ++j) {
       float t = (qv[j] - lo[j]) / scale[j];
@@ -748,7 +809,7 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
   verify_topk_lists_lm_impl<ScreenU4>(CL4, sq4_bytes(dim), quantize, X, dim,
                                       n, Q, nq, postings, seg, ks, k, R,
                                       out_ids, out_d, out_evals, n_threads,
-                                      bias, xdim);
+                                      bias, xdim, C8, lo8, scale8, R2);
 }
 
 // Disk serving (SOLO, disk serving): posting-ordered leaf blocks on storage.

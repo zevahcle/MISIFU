@@ -525,7 +525,9 @@ PYBIND11_MODULE(_misifu, mod) {
       [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
          arr<float> Q, arr<uint32_t> postings, arr<uint64_t> segs,
          uint32_t k, uint32_t R, unsigned n_threads,
-         std::optional<arr<uint32_t>> bias, uint32_t code_dim) {
+         std::optional<arr<uint32_t>> bias, uint32_t code_dim,
+         std::optional<arr<uint8_t>> C8, float lo8, float scale8,
+         uint32_t R2) {
         auto cb = CL4.request(), xb = X.request(), qb = Q.request();
         auto lb = lo.request(), scb = scale.request();
         auto pb = postings.request(), gb = segs.request();
@@ -550,6 +552,18 @@ PYBIND11_MODULE(_misifu, mod) {
             throw std::invalid_argument("bias must have one entry per posting");
           bias_ptr = static_cast<const uint32_t*>(bb.ptr);
         }
+        // object-major 8-bit codes for the optional middle stage; resolved
+        // here, with the GIL still held (a .request() inside the release
+        // below is a segfault waiting to happen)
+        const uint8_t* c8_ptr = nullptr;
+        if (C8) {
+          auto c8b = C8->request();
+          if (c8b.ndim != 2 || uint32_t(c8b.shape[1]) != dim)
+            throw std::invalid_argument("C8 must be n_objects x code_dim");
+          if (uint64_t(c8b.shape[0]) != uint64_t(xb.shape[0]))
+            throw std::invalid_argument("C8 must have one row per object");
+          c8_ptr = static_cast<const uint8_t*>(c8b.ptr);
+        }
         uint64_t nq = qb.shape[0];
         if (gb.ndim != 3 || uint64_t(gb.shape[0]) != nq || gb.shape[2] != 2)
           throw std::invalid_argument("segs must be nq x ks x 2");
@@ -570,7 +584,8 @@ PYBIND11_MODULE(_misifu, mod) {
               static_cast<const float*>(qb.ptr), nq,
               static_cast<const uint32_t*>(pb.ptr),
               static_cast<const uint64_t*>(gb.ptr), ks, k, R, ids_ptr,
-              dist_ptr, ev_ptr, n_threads, bias_ptr, xdim);
+              dist_ptr, ev_ptr, n_threads, bias_ptr, xdim, c8_ptr, lo8,
+              scale8, R2);
         }
         return py::make_tuple(ids, dist, evals);
       },
@@ -578,12 +593,17 @@ PYBIND11_MODULE(_misifu, mod) {
       py::arg("Q"), py::arg("postings"), py::arg("segs"), py::arg("k"),
       py::arg("R") = 100, py::arg("n_threads") = 0,
       py::arg("bias") = py::none(), py::arg("code_dim") = 0,
+      py::arg("C8") = py::none(), py::arg("lo8") = 0.f,
+      py::arg("scale8") = 1.f, py::arg("R2") = 0,
       "Segment form of verify_topk_lists_sq4_lm: segs[q, t] = (start, end) "
       "record range of the t-th segment of query q (rank prefixes of "
       "rank-ordered lists; empty segments allowed). Optional `bias` adds a "
       "per-record constant to the screen's integer SSD and `code_dim` codes "
       "only the leading dimensions of X (the rest stay exact, for the "
-      "query-independent term of a MIPS sphere augmentation).");
+      "query-independent term of a MIPS sphere augmentation). Optional `C8` "
+      "(n_objects x code_dim, global affine lo8/scale8) interposes an 8-bit "
+      "re-rank between the screen and the exact refine, cutting the f32 "
+      "gathers from R to R2 -- worth it when C8 is on faster storage than X.");
 
   mod.def(
       "serve_blocks_sq",
