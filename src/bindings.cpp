@@ -527,7 +527,7 @@ PYBIND11_MODULE(_misifu, mod) {
          uint32_t k, uint32_t R, unsigned n_threads,
          std::optional<arr<uint32_t>> bias, uint32_t code_dim,
          std::optional<arr<uint8_t>> C8, float lo8, float scale8,
-         uint32_t R2) {
+         uint32_t R2, uint64_t max_cand) {
         auto cb = CL4.request(), xb = X.request(), qb = Q.request();
         auto lb = lo.request(), scb = scale.request();
         auto pb = postings.request(), gb = segs.request();
@@ -585,7 +585,7 @@ PYBIND11_MODULE(_misifu, mod) {
               static_cast<const uint32_t*>(pb.ptr),
               static_cast<const uint64_t*>(gb.ptr), ks, k, R, ids_ptr,
               dist_ptr, ev_ptr, n_threads, bias_ptr, xdim, c8_ptr, lo8,
-              scale8, R2);
+              scale8, R2, max_cand);
         }
         return py::make_tuple(ids, dist, evals);
       },
@@ -595,6 +595,7 @@ PYBIND11_MODULE(_misifu, mod) {
       py::arg("bias") = py::none(), py::arg("code_dim") = 0,
       py::arg("C8") = py::none(), py::arg("lo8") = 0.f,
       py::arg("scale8") = 1.f, py::arg("R2") = 0,
+      py::arg("max_cand") = 0,
       "Segment form of verify_topk_lists_sq4_lm: segs[q, t] = (start, end) "
       "record range of the t-th segment of query q (rank prefixes of "
       "rank-ordered lists; empty segments allowed). Optional `bias` adds a "
@@ -612,7 +613,7 @@ PYBIND11_MODULE(_misifu, mod) {
          const std::string& x_path, uint64_t x_hdr, arr<float> lo,
          arr<float> scale, uint32_t dim, arr<float> Q, arr<uint64_t> segs,
          uint32_t k, uint32_t R, uint64_t max_seg, uint64_t n_objects,
-         unsigned n_threads) {
+         unsigned n_threads, uint64_t max_cand) {
         auto qb = Q.request(), gb = segs.request();
         auto lb = lo.request(), scb = scale.request();
         if (qb.ndim != 2 || uint32_t(qb.shape[1]) != dim)
@@ -647,7 +648,7 @@ PYBIND11_MODULE(_misifu, mod) {
           misifu::serve_stream_sq4_segs(fdc, cl_hdr, fdo, obj_hdr, fdx, x_hdr,
                                         l_ptr, s_ptr, dim, q_ptr, nq, g_ptr,
                                         ks, k, R, max_seg, n_objects, ids_ptr,
-                                        dist_ptr, io_ptr, n_threads);
+                                        dist_ptr, io_ptr, n_threads, max_cand);
         }
         close(fdc);
         close(fdo);
@@ -659,6 +660,7 @@ PYBIND11_MODULE(_misifu, mod) {
       py::arg("scale"), py::arg("dim"), py::arg("Q"), py::arg("segs"),
       py::arg("k"), py::arg("R") = 100, py::arg("max_seg") = 0,
       py::arg("n_objects") = 0, py::arg("n_threads") = 0,
+      py::arg("max_cand") = 0,
       "Explicit-pread serving over the SAME rank-ordered SQ4 list-major "
       "stream verify_topk_lists_sq4_lm_segs maps: counted preads of each "
       "segment's codes and ids into thread-local buffers, int screen keep-R, "

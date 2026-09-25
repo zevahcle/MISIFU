@@ -525,6 +525,67 @@ inline void verify_topk_lists_sq(const uint8_t* C, float lo, float scale,
   });
 }
 
+// Dedupe scratch whose size follows the candidate count, not n.
+//
+// The obvious structure is a bitmap of n bits, and up to 10^8 it is the right
+// one: 12 MB per thread and a single load per probe. At 10^9 it is 116 MiB per
+// thread -- 7.45 GiB across 64 threads, against a depth-2 router of 189 MiB --
+// so the resident floor stops being a property of the index and becomes a
+// property of the scratch (LOG 2026-09-24 d). A query touches at most
+// max_cand records, so an open-addressed set of >= 2*max_cand slots cannot
+// exceed load factor 0.5, and a per-query generation stamp retires the
+// clearing pass as well. Pass max_cand = 0 to keep the bitmap.
+struct Dedupe {
+  std::vector<uint64_t> bits;
+  std::vector<uint32_t> key, gen;
+  std::vector<uint32_t> touched;
+  uint32_t mask = 0, cur = 0;
+  bool hashed = false;
+
+  void init(uint64_t n, uint64_t max_cand) {
+    const uint64_t bm_bytes = (n + 63) / 64 * 8;
+    uint64_t cap = 16;
+    while (cap < 2 * max_cand) cap <<= 1;
+    hashed = (max_cand > 0 && cap * 8 < bm_bytes);
+    if (hashed) {
+      key.assign(cap, 0);
+      gen.assign(cap, 0);
+      mask = uint32_t(cap - 1);
+    } else {
+      bits.assign((n + 63) / 64, 0);
+      touched.reserve(1 << 16);
+    }
+  }
+  void next_query() {
+    if (hashed) {
+      if (++cur == 0) {                 // wrapped: the stamps are stale
+        std::fill(gen.begin(), gen.end(), 0);
+        cur = 1;
+      }
+    } else {
+      for (uint32_t id : touched) bits[id >> 6] &= ~(1ull << (id & 63));
+      touched.clear();
+    }
+  }
+  inline bool insert(uint32_t id) {      // true iff newly seen this query
+    if (!hashed) {
+      const uint64_t w = bits[id >> 6], b = 1ull << (id & 63);
+      if (w & b) return false;
+      bits[id >> 6] = w | b;
+      touched.push_back(id);
+      return true;
+    }
+    uint32_t h = uint32_t(id * 2654435761u) & mask;
+    while (gen[h] == cur) {
+      if (key[h] == id) return false;
+      h = (h + 1) & mask;
+    }
+    gen[h] = cur;
+    key[h] = id;
+    return true;
+  }
+};
+
 // List-major SQ8 streaming scan-serve (SOLO serving; the RAM twin of the
 // leaf-block layout): CL holds, for CSR record i, the u8 code of object
 // postings[i], so the codes of one posting list are contiguous and the
@@ -557,7 +618,7 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
                                       uint32_t xdim = 0,
                                       const uint8_t* C8 = nullptr,
                                       float lo8 = 0.f, float scale8 = 1.f,
-                                      uint32_t R2 = 0) {
+                                      uint32_t R2 = 0, uint64_t max_cand = 0) {
   // bias: optional per-RECORD constant added to the screen's integer SSD
   // (MIPS by sphere augmentation puts a query-independent term a_x^2 in the
   // distance; quantizing it as a dimension is hopeless -- its range dwarfs
@@ -578,9 +639,8 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
   if (C8 && R2 < k) R2 = k;
   if (R < k) R = k;
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
-    std::vector<uint64_t> seen((n + 63) / 64, 0);
-    std::vector<uint32_t> touched;
-    touched.reserve(1 << 12);
+    Dedupe seen;
+    seen.init(n, max_cand);
     std::vector<uint8_t> qc(dim);
     std::vector<uint8_t> q8(C8 ? dim : 0);
     std::vector<uint64_t> screen, mid;
@@ -592,8 +652,7 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
       return a.first != b.first ? a.first < b.first : a.second < b.second;
     };
     for (uint64_t qi = qb; qi < qe; ++qi) {
-      for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
-      touched.clear();
+      seen.next_query();
       const float* qv = Q + qi * xdim;
       quantize(qv, qc.data());
       screen.clear();
@@ -620,10 +679,7 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
             if (bias) d += bias[i];
             if (d >= worst) continue;    // worst = UINT32_MAX until R held
             const uint32_t id = postings[i];
-            const uint64_t w = seen[id >> 6], b = 1ull << (id & 63);
-            if (w & b) continue;
-            seen[id >> 6] = w | b;
-            touched.push_back(id);
+            if (!seen.insert(id)) continue;
             screen.push_back((uint64_t(d) << 32) | id);
             std::push_heap(screen.begin(), screen.end());
             if (screen.size() > R) {
@@ -795,7 +851,8 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
                                           uint32_t xdim = 0,
                                           const uint8_t* C8 = nullptr,
                                           float lo8 = 0.f, float scale8 = 1.f,
-                                          uint32_t R2 = 0) {
+                                          uint32_t R2 = 0,
+                                          uint64_t max_cand = 0) {
   auto quantize = [&](const float* qv, uint8_t* qc) {
     for (uint32_t j = 0; j < dim; ++j) {
       float t = (qv[j] - lo[j]) / scale[j];
@@ -809,7 +866,8 @@ inline void verify_topk_lists_sq4_lm_segs(const uint8_t* CL4, const float* lo,
   verify_topk_lists_lm_impl<ScreenU4>(CL4, sq4_bytes(dim), quantize, X, dim,
                                       n, Q, nq, postings, seg, ks, k, R,
                                       out_ids, out_d, out_evals, n_threads,
-                                      bias, xdim, C8, lo8, scale8, R2);
+                                      bias, xdim, C8, lo8, scale8, R2,
+                                      max_cand);
 }
 
 // Disk serving (SOLO, disk serving): posting-ordered leaf blocks on storage.
@@ -843,7 +901,8 @@ inline void serve_stream_sq4_segs(int fd_cl, uint64_t cl_hdr, int fd_obj,
                                   uint32_t k, uint32_t R, uint64_t max_seg,
                                   uint64_t n_for_dedupe, uint32_t* out_ids,
                                   float* out_d, uint64_t* out_io,
-                                  unsigned n_threads = 0) {
+                                  unsigned n_threads = 0,
+                                  uint64_t max_cand = 0) {
   if (R < k) R = k;
   const uint32_t bpr = sq4_bytes(dim);
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
@@ -856,9 +915,8 @@ inline void serve_stream_sq4_segs(int fd_cl, uint64_t cl_hdr, int fd_obj,
     // dedupe before the R-heap: a near neighbour is the most duplicated
     // object across touched lists, so an undeduped heap fills with copies
     // of the few closest ids and drops true neighbours below the cut
-    std::vector<uint64_t> seen((n_for_dedupe + 63) / 64, 0);
-    std::vector<uint32_t> touched;
-    touched.reserve(1 << 16);
+    Dedupe seen;
+    seen.init(n_for_dedupe, max_cand);
     std::vector<uint32_t> surv;
     std::vector<std::pair<float, uint32_t>> heap;
     auto worse = [](const std::pair<float, uint32_t>& a,
@@ -875,8 +933,7 @@ inline void serve_stream_sq4_segs(int fd_cl, uint64_t cl_hdr, int fd_obj,
       return got;
     };
     for (uint64_t qi = qb; qi < qe; ++qi) {
-      for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
-      touched.clear();
+      seen.next_query();
       const float* qv = Q + qi * dim;
       for (uint32_t j = 0; j < dim; ++j) {
         float t = (qv[j] - lo[j]) / scale[j];
@@ -901,10 +958,7 @@ inline void serve_stream_sq4_segs(int fd_cl, uint64_t cl_hdr, int fd_obj,
             uint32_t d = ssd_u4_t<D>(qc.data(), cv, dim);
             if (d >= worst) continue;
             const uint32_t id = ids[i];
-            const uint64_t w = seen[id >> 6], bset = 1ull << (id & 63);
-            if (w & bset) continue;
-            seen[id >> 6] = w | bset;
-            touched.push_back(id);
+            if (!seen.insert(id)) continue;
             screen.push_back((uint64_t(d) << 32) | id);
             std::push_heap(screen.begin(), screen.end());
             if (screen.size() > R) {
