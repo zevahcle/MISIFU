@@ -120,6 +120,39 @@ def misi_caps(d):
     return rows, oom
 
 
+def scann_caps(d):
+    """The ScaNN arms (misi2/capped_scann_d0.py, chain misi2/scann_chain_d0.sh):
+    one process per (variant, cap), drop file capped-scann-<variant>-<cap>.json,
+    kills recorded only in scann-caps.log as '== HH:MM:SS serve <v> cap=<c> exit=<rc>'."""
+    out = {}
+    log = d / "scann-caps.log"
+    text = log.read_text() if log.exists() else ""
+    for v in ("ah", "bf16", "int8"):
+        rows = []
+        for p in sorted(d.glob(f"capped-scann-{v}-*.json")):
+            rows += [r for r in json.loads(p.read_text()) if r.get("status") == "ok"]
+        alive = {r["cap"] for r in rows}
+        oom = []
+        # a scope that is OOM-killed while loading leaves no rows and no drop
+        # file, and systemd-run --scope reported exit 0 for it (LOG 2026-10-04):
+        # an attempted cap with no rows is a kill, whatever the recorded code
+        seen = set()
+        for cap, rc in re.findall(r"== \d\d:\d\d:\d\d serve %s cap=(\S+) exit=(\d+)" % v, text):
+            if cap not in alive and cap != "none" and cap not in seen:
+                oom.append({"cap": cap, "rc": int(rc), "evidence": "attempted, no rows"})
+                seen.add(cap)
+        if not rows and not oom:
+            continue
+        capped = [r for r in rows if r["cap"] != "none"]
+        ran, died = floor_gb(capped, oom)
+        rows.sort(key=lambda r: (GB(r["cap"]) if r["cap"] != "none" else 1e9, r["leaves"]))
+        build = d / f"scann-build-{v}.json"
+        out[v] = {"rows": rows, "oom": oom, "ran_at_gb": ran, "died_at_gb": died,
+                  "ceiling": max((r["recall"] for r in rows), default=None),
+                  "build": json.loads(build.read_text()) if build.exists() else None}
+    return out
+
+
 def diskann_extra(d):
     """Caps DiskANN was killed at outside its original sweep, folded into
     that run's oom_budgets so the table has one source per system."""
@@ -136,6 +169,44 @@ def diskann_extra(d):
         if r and cap and int(r.group(1)) != 0:
             out.add(cap)
     return out
+
+
+def ingest_scann(d):
+    """The ScaNN arms alone (they landed later than the other four and can be
+    re-ingested without the other drop files present)."""
+    sc = scann_caps(d)
+    if sc:
+        macros = {}
+        for v, res in sc.items():
+            macros[f"capped/scann-{v}/ran-at-gb"] = res["ran_at_gb"]
+            macros[f"capped/scann-{v}/died-at-gb"] = res["died_at_gb"]
+            macros[f"capped/scann-{v}/ceiling"] = res["ceiling"]
+            macros[f"capped/scann-{v}/bytes-per-object"] = (
+                res["rows"][0]["bytes_per_object"] if res["rows"] else None)
+            if res["build"]:
+                macros[f"capped/scann-{v}/build-min"] = res["build"]["build_s"] / 60
+        write_manifest(
+            "v4-e5-scann-deep100M-caps",
+            system={"name": "scann", "version": "1.4.2 (pip), AVX2",
+                    "index": "tree 20000 leaves (2.5M training sample) + AH lut16 "
+                             "2 dims/block, anisotropic threshold 0.2; 'ah' scores on "
+                             "the 4-bit codes only, 'bf16' re-scores pre_reorder "
+                             "candidates against a bfloat16 copy of the dataset"},
+            dataset=DEEP, queries=QUERIES,
+            config={"protocol": "E5", "num_leaves": 20000, "training_sample": 2_500_000,
+                    "ah_dims_per_block": 2, "ah_threshold": 0.2, "reorder_k": 200,
+                    "search": "search_batched_parallel, all hardware threads",
+                    "swap": "off"},
+            results=sc, seed=0, macros=macros,
+            notes="One process per (variant, cap); artifacts on /mnt/raid evicted "
+                  "before load_searcher. ScaNN loads its artifacts into RAM, so "
+                  "its floor is its artifact size; the 'ah' variant is the IVF-PQ "
+                  "analogue (codes are the final score), 'bf16' the quality "
+                  "configuration.")
+        for v, res in sc.items():
+            print(f"scann-{v}: {len(res['rows'])} rows, {len(res['oom'])} OOM, "
+                  f"ran {res['ran_at_gb']} died {res['died_at_gb']} ceiling {res['ceiling']}")
+
 
 
 def main(dirname):
@@ -214,6 +285,8 @@ def main(dirname):
             have | da_oom, key=lambda b: -GB(b))
         path.write_text(json.dumps(doc, indent=1) + "\n")
         print(f"diskann: oom_budgets -> {doc['results']['oom_budgets']}")
+
+    ingest_scann(d)
 
     for name, rows, oom in (("spann", sp, sp_oom), ("ivfpq", iv, iv_oom),
                             ("misi", mi_rows, mi_oom)):
