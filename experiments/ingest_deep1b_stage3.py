@@ -10,10 +10,11 @@ recorded here because the model as published omits them:
   * the rank-starts array is Theta(alpha n) and does NOT recurse: 1,373 MiB
     resident until compacted to CSR offsets (153 MiB) and left on disk.
 
-After both, no resident term is Theta(n) or Theta(alpha n): the router is
-alpha^2 n, the offsets are read, and what remains is per-thread scratch
-proportional to threads x candidates-per-query -- independent of n. That is
-the claim the table is here to support, so rows carry their thread count and
+After both, the resident budget is router (alpha^L n c_r, still linear in
+n -- recursion divides the constant by 50 per level, it does not remove it)
+plus per-thread scratch proportional to threads x candidates-per-query, which
+is n-independent only at a fixed operating point (LOG 2026-09-25: at fixed
+recall the candidate count grows with n). Rows carry their thread count and
 query count and are never mixed across them.
 
   scp 'd0:/mnt/claude/graft-work/deep1b/d2serve-*.json' <dir>

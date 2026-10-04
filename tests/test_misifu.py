@@ -389,6 +389,15 @@ def test_serve_blocks_sq_matches_ram_path(tmp_path):
     assert (ids_d == ids_r).all()
     assert (d_d == d_r).all()
     assert (io > 0).all()
+    # candidate-sized dedupe scratch (LOG 2026-09-25): identical results
+    max_cand = int(np.diff(starts.astype(np.int64))[terms].sum(1).max())
+    ids_h, d_h, io_h = _misifu.serve_blocks_sq(
+        str(bp), starts, int(np.diff(starts.astype(np.int64)).max()),
+        str(xp), 0, lo, scale, X.shape[1], Q, terms, k, 25, len(X), 2,
+        max_cand)
+    assert (ids_h == ids_d).all()
+    assert (d_h == d_d).all()
+    assert (io_h == io).all()
 
 
 def test_verify_topk_lists_sq_lm_matches_gather_path():

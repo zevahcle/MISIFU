@@ -1012,7 +1012,7 @@ inline void serve_blocks_sq(int fd_blocks, const uint64_t* starts,
                             uint32_t k, uint32_t R,
                             uint32_t* out_ids, float* out_d,
                             uint64_t* out_io, uint64_t n_for_dedupe,
-                            unsigned n_threads = 0) {
+                            unsigned n_threads = 0, uint64_t max_cand = 0) {
   if (R < k) R = k;
   const uint64_t rec = 4ull + dim;
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
@@ -1024,9 +1024,10 @@ inline void serve_blocks_sq(int fd_blocks, const uint64_t* starts,
     // dedupe BEFORE the R-heap: near neighbors are the MOST duplicated
     // (j ~ 13 lists at 100M), so an undeduped heap fills with copies of
     // the few closest ids and drops true neighbors below the R cut.
-    std::vector<uint64_t> seen((n_for_dedupe + 63) / 64, 0);
-    std::vector<uint32_t> touched;
-    touched.reserve(1 << 16);
+    // max_cand > 0 sizes the scratch by the candidates a query can touch
+    // instead of by n (see Dedupe); 0 keeps the n-bit bitmap.
+    Dedupe seen;
+    seen.init(n_for_dedupe, max_cand);
     std::vector<uint32_t> surv;
     std::vector<std::pair<float, uint32_t>> heap;
     auto worse = [](const std::pair<float, uint32_t>& a,
@@ -1034,8 +1035,7 @@ inline void serve_blocks_sq(int fd_blocks, const uint64_t* starts,
       return a.first != b.first ? a.first < b.first : a.second < b.second;
     };
     for (uint64_t qi = qb; qi < qe; ++qi) {
-      for (uint32_t id : touched) seen[id >> 6] &= ~(1ull << (id & 63));
-      touched.clear();
+      seen.next_query();
       const float* qv = Q + qi * dim;
       for (uint32_t j = 0; j < dim; ++j) {
         float t = (qv[j] - lo) / scale;
@@ -1061,10 +1061,7 @@ inline void serve_blocks_sq(int fd_blocks, const uint64_t* starts,
           const uint8_t* p = buf.data() + i * rec;
           uint32_t id;
           __builtin_memcpy(&id, p, 4);
-          const uint64_t w = seen[id >> 6], bset = 1ull << (id & 63);
-          if (w & bset) continue;
-          seen[id >> 6] = w | bset;
-          touched.push_back(id);
+          if (!seen.insert(id)) continue;
           const uint8_t* cv = p + 4;
           int32_t d = 0;
           for (uint32_t j = 0; j < dim; ++j) {

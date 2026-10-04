@@ -673,7 +673,7 @@ PYBIND11_MODULE(_misifu, mod) {
          uint64_t max_list, const std::string& x_path, uint64_t x_hdr,
          float lo, float scale, uint32_t dim, arr<float> Q,
          arr<uint32_t> terms, uint32_t k, uint32_t R, uint64_t n_objects,
-         unsigned n_threads) {
+         unsigned n_threads, uint64_t max_cand) {
         auto qb = Q.request(), tb = terms.request(), sb = starts.request();
         if (qb.ndim != 2 || uint32_t(qb.shape[1]) != dim)
           throw std::invalid_argument("Q must be [nq, dim]");
@@ -700,7 +700,7 @@ PYBIND11_MODULE(_misifu, mod) {
                                   static_cast<const float*>(qb.ptr), nq,
                                   static_cast<const uint32_t*>(tb.ptr), ks,
                                   k, R, ids_ptr, dist_ptr, io_ptr,
-                                  n_objects, n_threads);
+                                  n_objects, n_threads, max_cand);
         }
         close(fdb);
         close(fdx);
@@ -710,9 +710,11 @@ PYBIND11_MODULE(_misifu, mod) {
       py::arg("x_path"), py::arg("x_hdr"), py::arg("lo"), py::arg("scale"),
       py::arg("dim"), py::arg("Q"), py::arg("terms"), py::arg("k"),
       py::arg("R") = 100, py::arg("n_objects") = 0, py::arg("n_threads") = 0,
+      py::arg("max_cand") = 0,
       "Disk serving over posting-ordered SQ8 leaf blocks: sequential "
       "pread per touched list, int screen keep-R, f32 refine preads; "
-      "returns (ids, dist, io_bytes per query)");
+      "returns (ids, dist, io_bytes per query). max_cand > 0 sizes the "
+      "dedupe scratch by candidates per query instead of by n.");
 
   mod.def(
       "verify_topk_pruned",
