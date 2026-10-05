@@ -153,6 +153,69 @@ def scann_caps(d):
     return out
 
 
+def rabitq_caps(d):
+    """The RaBitQ arms (misi2/capped_rabitq_d0.py, chain misi2/rabitq_chain_d0.sh):
+    two builds (rq4 = ex-RaBitQ 4-bit, rq1 = RaBitQ 1-bit), each served
+    codes-only and refined against its mapped flat copy; one process per
+    (variant, mode, cap), drop file capped-rabitq-<v>-<mode>-<cap>.json; a cap
+    attempted with no drop file is a kill (the chain records exit 137)."""
+    out = {}
+    log = d / "rabitq-caps.log"
+    text = log.read_text() if log.exists() else ""
+    for v in ("rq4", "rq1"):
+        for mode in ("codes", "refine"):
+            rows = []
+            for p in sorted(d.glob(f"capped-rabitq-{v}-{mode}-*.json")):
+                rows += [r for r in json.loads(p.read_text()) if r.get("status") == "ok"]
+            alive = {r["cap"] for r in rows}
+            oom, seen = [], set()
+            for cap, rc in re.findall(r"== \d\d:\d\d:\d\d serve %s %s cap=(\S+) exit=(\d+)" % (v, mode), text):
+                if cap not in alive and cap != "none" and cap not in seen:
+                    oom.append({"cap": cap, "rc": int(rc), "evidence": "attempted, no rows"})
+                    seen.add(cap)
+            if not rows and not oom:
+                continue
+            capped = [r for r in rows if r["cap"] != "none"]
+            ran, died = floor_gb(capped, oom)
+            rows.sort(key=lambda r: (GB(r["cap"]) if r["cap"] != "none" else 1e9, r["nprobe"], r["k_factor"] or 0))
+            build = d / f"rabitq-build-{v}.json"
+            out[f"{v}-{mode}"] = {"rows": rows, "oom": oom, "ran_at_gb": ran, "died_at_gb": died,
+                                  "ceiling": max((r["recall"] for r in rows), default=None),
+                                  "build": json.loads(build.read_text()) if build.exists() else None}
+    return out
+
+
+def ingest_rabitq(d):
+    """The RaBitQ arms alone."""
+    rb = rabitq_caps(d)
+    if not rb:
+        return
+    macros = {}
+    for key, res in rb.items():
+        macros[f"capped/rabitq-{key}/ran-at-gb"] = res["ran_at_gb"]
+        macros[f"capped/rabitq-{key}/died-at-gb"] = res["died_at_gb"]
+        macros[f"capped/rabitq-{key}/ceiling"] = res["ceiling"]
+        macros[f"capped/rabitq-{key}/bytes-per-object"] = (
+            res["rows"][0]["bytes_per_object"] if res["rows"] else None)
+    write_manifest(
+        "v4-e5-rabitq-deep100M-caps",
+        system={"name": "rabitq", "version": "faiss 1.15.1 IndexIVFRaBitQ + IndexRefineFlat",
+                "index": "IVF16384 trained on the IVF-PQ arm's 2M sample; rq4 = ex-RaBitQ "
+                         "4-bit codes (68 B), rq1 = RaBitQ 1-bit codes (20 B); 'codes' scores "
+                         "on the codes (qb=8), 'refine' re-ranks k_factor*k candidates against "
+                         "the flat copy (384 B/object) mapped with IO_FLAG_MMAP"},
+        dataset=DEEP, queries=QUERIES,
+        config={"protocol": "E5", "nlist": 16384, "train_sample": 2_000_000, "qb": 8,
+                "threads": 32, "k": 10, "swap": "off"},
+        results=rb, seed=1, macros=macros,
+        notes="One process per (variant, mode, cap); artifact on /mnt/raid evicted before "
+              "mapping. The codes-only modes are the IVF-PQ/ScaNN mechanism (codes as the "
+              "final score); the refined modes page the flat copy under a cap.")
+    for key, res in rb.items():
+        print(f"rabitq {key}: {len(res['rows'])} rows, {len(res['oom'])} OOM, ran {res['ran_at_gb']} "
+              f"died {res['died_at_gb']} ceiling {res['ceiling']}")
+
+
 def diskann_extra(d):
     """Caps DiskANN was killed at outside its original sweep, folded into
     that run's oom_budgets so the table has one source per system."""
@@ -287,6 +350,7 @@ def main(dirname):
         print(f"diskann: oom_budgets -> {doc['results']['oom_budgets']}")
 
     ingest_scann(d)
+    ingest_rabitq(d)
 
     for name, rows, oom in (("spann", sp, sp_oom), ("ivfpq", iv, iv_oom),
                             ("misi", mi_rows, mi_oom)):
