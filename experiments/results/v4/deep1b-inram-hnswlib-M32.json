@@ -1,0 +1,139 @@
+{
+ "run_id": "cfac2fec-b10a-4cd2-bfab-d3a6526ac236",
+ "timestamp": "2026-10-28T09:25:27-0700",
+ "system": {
+  "name": "hnswlib",
+  "version": "0.8.0",
+  "index": "M=32 ef_construction=200 random_seed=100, built at 10^9 in one process (42.35 h, 64 threads) and served without saving",
+  "commit": "3387992",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "deep",
+  "n": 1000000000,
+  "d": 96,
+  "metric": "l2"
+ },
+ "queries": {
+  "source": "deep1b public 10K",
+  "gt": "published",
+  "nq": 10000
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "M": 32,
+  "ef_construction": 200,
+  "ef_sweep": [
+   100,
+   200,
+   400,
+   800,
+   1600,
+   4000
+  ],
+  "threads": 64,
+  "reps": 3,
+  "numa": "interleave=all",
+  "saturation_rule": "dR<5e-4 and R>0.5, not met at ef=4000"
+ },
+ "seed": 100,
+ "results": {
+  "rows": [
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 100,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9132,
+    "qps": 15363.0,
+    "qps_min": 15354.8,
+    "qps_max": 15367.0,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   },
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 200,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9575,
+    "qps": 8155.1,
+    "qps_min": 5841.6,
+    "qps_max": 8175.6,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   },
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 400,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9797,
+    "qps": 4196.4,
+    "qps_min": 3039.1,
+    "qps_max": 4197.6,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   },
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 800,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9912,
+    "qps": 2117.5,
+    "qps_min": 227.2,
+    "qps_max": 2121.2,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   },
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 1600,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9955,
+    "qps": 1069.9,
+    "qps_min": 1068.7,
+    "qps_max": 1071.6,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   },
+   {
+    "n": 1000000000,
+    "M": 32,
+    "ef_construction": 200,
+    "ef": 4000,
+    "nq": 10000,
+    "threads": 64,
+    "reps": 3,
+    "recall": 0.9977,
+    "qps": 419.8,
+    "qps_min": 213.1,
+    "qps_max": 435.8,
+    "build_s": 152449,
+    "rss_gb": 1179.7
+   }
+  ]
+ },
+ "macros": {},
+ "notes": "rss_gb is ru_maxrss and includes the memmapped base pages touched during the build (up to 384 GB); the graph alone projects to ~870 GB from the 675 GB RssAnon read at 78% built (lower bound 796 GB). Script misi2/hnsw_deep1b_d0.py (d0)."
+}
