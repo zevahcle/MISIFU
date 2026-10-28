@@ -14,7 +14,8 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from manifest import write_manifest  # noqa: E402
 
-FILES = {"solo": ["deep1b-inram-d0-s1.json", "deep1b-inram-router-d0-s1.json"],
+FILES = {"solo": ["deep1b-inram-d0-s1.json", "deep1b-inram-router-d0-s1.json",
+                  "deep1b-inram-levers-d0-s1.json"],
          "hnsw": ["deep1b-hnsw-m32-inram-d0-s1.json"]}
 TOL = 0.0004    # a SOLO row "matches" an hnswlib row if its recall is within this below, or above
 
@@ -24,23 +25,30 @@ def main(dirname):
     solo = []
     for f in FILES["solo"]:
         for r in json.loads((d / f).read_text())["rows"]:
-            r.setdefault("router_ef_mult", 4.0)
-            r.setdefault("router_ef", 4 * r["k_s"])
+            r.setdefault("route", "d1")
+            r.setdefault("cascade", False)
+            if r["route"] == "d1":
+                r.setdefault("router_ef_mult", 4.0)
+                r.setdefault("router_ef", 4 * r["k_s"])
+            else:                                   # depth-2 route: router2 ef, then the S1 level
+                r["router_ef"] = r["router2_ef"]
+                r["router_ef_mult"] = round(r["router2_ef"] / r["k_s2"], 1)
             r["source"] = f
             solo.append(r)
     # the first sweep's (k_s, R, ef=4k_s) rows were re-measured in the router sweep; keep both, flag the repeat
     seen = {}
     for r in solo:
-        key = (r["k_s"], r["R"], r["router_ef_mult"])
+        key = (r["k_s"], r["R"], r["router_ef_mult"], r["route"], r.get("R2"))
         r["repeat_of_first_sweep"] = key in seen
         seen.setdefault(key, r)
-    solo.sort(key=lambda r: (r["k_s"], r["router_ef_mult"], r["R"]))
+    solo.sort(key=lambda r: (r["k_s"], r["route"], r["router_ef_mult"], r["R"], r.get("R2") or 0))
     hn = json.loads((d / FILES["hnsw"][0]).read_text())
     hrows = hn["rows"]
 
     macros = {}
     for r in solo:
-        k = f"deep1b-inram/solo-ks{r['k_s']}-R{r['R']}-efm{r['router_ef_mult']:g}"
+        k = (f"deep1b-inram/solo-{r['route']}-ks{r['k_s']}-R{r['R']}-efm{r['router_ef_mult']:g}"
+             + (f"-R2{r['R2']}" if r.get("R2") else ""))
         macros[k + "-recall"] = r["recall"]
         macros[k + "-qps"] = r["qps"]
         macros[k + "-route-ms"] = r["route_ms_per_query"]
@@ -60,6 +68,7 @@ def main(dirname):
         s = max(cands, key=lambda r: r["qps"])
         matched.append({"hnsw_ef": h["ef"], "hnsw_recall": h["recall"], "hnsw_qps": h["qps"],
                         "solo_k_s": s["k_s"], "solo_R": s["R"], "solo_router_ef": s["router_ef"],
+                        "solo_route": s["route"], "solo_source": s["source"],
                         "solo_recall": s["recall"], "solo_qps": s["qps"],
                         "hnsw_over_solo": round(h["qps"] / s["qps"], 2)})
         macros[f"deep1b-inram/match-ef{h['ef']}-ratio"] = round(h["qps"] / s["qps"], 2)
@@ -75,13 +84,19 @@ def main(dirname):
                          "verify_topk_lists_sq4_lm_segs"},
         dataset={"name": "deep", "n": 1_000_000_000, "d": 96, "metric": "l2"},
         queries={"source": "deep1b public 10K", "gt": "published", "nq": 10_000},
-        config={"alpha": 0.02, "b": 8, "k_s": [512, 1024, 2048], "R": [500, 2000],
+        config={"alpha": 0.02, "b": 8, "k_s": [512, 1024, 2048, 4096], "R": [500, 2000],
                 "router_ef": "mult x k_s, mult in {1, 2, 4}; the first sweep (k_s 64..1024) at mult 4",
+                "route": "d1 = flat router over 2e7; d2 / d2x4 = router2 over 4e5 at ef 256 / 1024, "
+                         "then the S1 level (k_s2 = 256 lists, R1 = max(2048, k_s)) resident",
+                "cascade": "rows with R2: SQ4 screen keep-R, SQ8 re-rank (96 GB codes resident), "
+                           "f32 refine of R2",
                 "threads": 64, "reps": 3, "numa": "interleave=all, one process", "cap": "none"},
         results={"rows": solo, "matched_recall_vs_hnswlib": matched}, seed=1, macros=macros,
-        notes="qps = nq / (route + median scan of 3 reps). Rows with repeat_of_first_sweep are the "
-              "router sweep's re-measurement of a first-sweep point (same day, same process class). "
-              "Scripts misi2/deep1b_inram_d0.py, misi2/inram_chain_d0.sh (d0).")
+        notes="qps = nq / (route + median scan of 3 reps). Rows with repeat_of_first_sweep are a "
+              "re-measurement of an earlier sweep's point (same day, same process class; the levers "
+              "process held 865 GB against 760 and runs ~5% slower -- compare within a source file). "
+              "Scripts misi2/deep1b_inram_d0.py, misi2/deep1b_inram_levers_d0.py, "
+              "misi2/inram_chain_d0.sh (d0).")
     write_manifest(
         "deep1b-inram-hnswlib-M32",
         system={"name": "hnswlib", "version": hn.get("version", "0.8.0"),
@@ -96,7 +111,7 @@ def main(dirname):
               "(up to 384 GB); the graph alone projects to ~870 GB from the 675 GB RssAnon read at "
               "78% built (lower bound 796 GB). Script misi2/hnsw_deep1b_d0.py (d0).")
     for m in matched:
-        print(f"hnsw ef{m['hnsw_ef']:<5} {m['hnsw_recall']} @ {m['hnsw_qps']:>6}  |  solo ks{m['solo_k_s']} "
+        print(f"hnsw ef{m['hnsw_ef']:<5} {m['hnsw_recall']} @ {m['hnsw_qps']:>6}  |  solo {m['solo_route']} ks{m['solo_k_s']} "
               f"R{m['solo_R']} ef{m['solo_router_ef']} {m['solo_recall']} @ {m['solo_qps']:>7}  ratio {m['hnsw_over_solo']}")
 
 
