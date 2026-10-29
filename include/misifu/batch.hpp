@@ -17,15 +17,24 @@
 // R*b records, every one of them among the H best); smaller factors trade
 // memory (nq * H * 8 B) for an approximate screen set.
 //
-// Synchronisation: lists are handed to threads dynamically; a query's heap
-// is guarded by a byte spinlock, and its current threshold is a relaxed
-// atomic read on the fast path (it only ever decreases, so a stale value
-// admits a record the heap then pops -- never loses one). The threshold is
-// the full (d, id) key, so the heap holds exactly the H smallest keys
-// whatever the list order or thread count: the batch is deterministic. (The
-// per-query kernel thresholds on d alone and keeps the first-seen ids among
-// boundary ties, so the two agree exactly except when a boundary tie of the
-// SQ4 screen reaches the top-k -- small R only; tests/test_batch_kernel.py.)
+// The keep set is NOT a heap. A query's records arrive from many threads
+// and many lists, so its keep structure is cold in every cache when touched
+// (10K queries x 128 KB of heaps at R = 2000, heap_factor 8), and a heap
+// pays log H cache misses per insertion: at 10^9 the batched scan ran at
+// half the per-query kernel's pair rate while reading a third of its bytes
+// (LOG 2026-10-29). Instead: an append-only buffer of CAP = 1.5 H keys per
+// query; a record whose key beats the threshold is one store under the
+// query's byte spinlock; when the buffer is full it is COMPACTED in place
+// (nth_element to the H smallest, sequential memory, prefetch-friendly) and
+// the threshold becomes the H-th smallest key. Amortised O(1) per admitted
+// record, no pointer chasing. The threshold is a relaxed atomic read on the
+// fast path (it only ever decreases, so a stale value admits a record the
+// next compaction drops -- never loses one). It is the full (d, id) key, so
+// the final H smallest keys are exactly determined whatever the list order
+// or thread count: the batch is deterministic. (The per-query kernel
+// thresholds on d alone and keeps the first-seen ids among boundary ties,
+// so the two agree exactly except when a boundary tie of the SQ4 screen
+// reaches the top-k -- small R only; tests/test_batch_kernel.py.)
 #include <algorithm>
 #include <atomic>
 #include <memory>
@@ -95,9 +104,9 @@ inline uint64_t verify_topk_lists_sq4_batch(
       }
   });
 
-  const uint64_t HS = H + 1;                    // one spare slot: push, then pop
-  std::vector<uint64_t> heap(nq * HS);
-  std::vector<uint32_t> hsize(nq, 0);
+  const uint64_t CAP = H + std::max<uint64_t>(H / 2, 16);   // compaction buffer per query
+  std::vector<uint64_t> buf(nq * CAP);
+  std::vector<uint32_t> cnt(nq, 0);
   std::unique_ptr<std::atomic<uint64_t>[]> worst(new std::atomic<uint64_t>[nq]);
   std::unique_ptr<std::atomic<uint8_t>[]> lock(new std::atomic<uint8_t>[nq]);
   for (uint64_t q = 0; q < nq; ++q) {
@@ -130,25 +139,22 @@ inline uint64_t verify_topk_lists_sq4_batch(
             const uint8_t* qc = QC.data() + uint64_t(q) * dim;
             uint64_t w = worst[q].load(std::memory_order_relaxed);
             const uint8_t* cv = CL4 + s * bpr;
-            uint64_t* hp = heap.data() + uint64_t(q) * HS;
+            uint64_t* bp = buf.data() + uint64_t(q) * CAP;
             for (uint64_t i = s; i < se; ++i, cv += bpr) {
               const uint32_t d = ScreenU4<D>::ssd(qc, cv, dim);
               if ((uint64_t(d) << 32) >= w) continue;      // d alone decides unless d == worst d
               const uint64_t key = (uint64_t(d) << 32) | postings[i];
               if (key >= w) continue;
               while (lock[q].exchange(1, std::memory_order_acquire)) {}
-              uint32_t sz = hsize[q];
-              hp[sz++] = key;
-              std::push_heap(hp, hp + sz);
-              if (sz > H) {
-                std::pop_heap(hp, hp + sz);
-                --sz;
-              }
-              hsize[q] = sz;
-              if (sz == H) {
-                w = hp[0];
+              uint32_t c = cnt[q];
+              bp[c++] = key;
+              if (c == CAP) {                               // compact: keep the H smallest
+                std::nth_element(bp, bp + (H - 1), bp + CAP);
+                c = uint32_t(H);
+                w = bp[H - 1];
                 worst[q].store(w, std::memory_order_relaxed);
               }
+              cnt[q] = c;
               lock[q].store(0, std::memory_order_release);
             }
           }
@@ -174,12 +180,13 @@ inline uint64_t verify_topk_lists_sq4_batch(
       return a.first != b.first ? a.first < b.first : a.second < b.second;
     };
     for (uint64_t q = qb; q < qe; ++q) {
-      uint64_t* hp = heap.data() + q * HS;
-      std::sort(hp, hp + hsize[q]);                 // ascending (d, id)
+      uint64_t* bp = buf.data() + q * CAP;
+      std::sort(bp, bp + cnt[q]);                   // ascending (d, id)
+      const uint32_t keep = std::min<uint64_t>(cnt[q], H);   // the H smallest records, as a heap would hold
       screen.clear();
-      for (uint32_t i = 0; i < hsize[q]; ++i) {
-        if (!screen.empty() && uint32_t(screen.back()) == uint32_t(hp[i])) continue;
-        screen.push_back(hp[i]);
+      for (uint32_t i = 0; i < keep; ++i) {
+        if (!screen.empty() && uint32_t(screen.back()) == uint32_t(bp[i])) continue;
+        screen.push_back(bp[i]);
         if (screen.size() == R) break;
       }
       const float* qv = Q + q * dim;
