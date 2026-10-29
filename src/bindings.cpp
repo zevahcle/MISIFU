@@ -3,6 +3,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "misifu/batch.hpp"
 #include "misifu/brute.hpp"
 #include "misifu/inverted_index.hpp"
 
@@ -772,4 +773,84 @@ PYBIND11_MODULE(_misifu, mod) {
       },
       py::arg("base"), py::arg("queries"), py::arg("k"), py::arg("n_threads") = 0,
       "Exact kNN (squared L2) of queries among base rows; ground truth / brute inner");
+  mod.def(
+      "invert_routing",
+      [](arr<uint32_t> terms, uint32_t m, unsigned n_threads) {
+        auto tb = terms.request();
+        if (tb.ndim != 2) throw std::invalid_argument("terms must be nq x ks");
+        const uint64_t nq = tb.shape[0];
+        const uint32_t ks = uint32_t(tb.shape[1]);
+        auto off = py::array_t<uint64_t>(uint64_t(m) + 1);
+        auto lq = py::array_t<uint32_t>(nq * ks);
+        auto* off_ptr = static_cast<uint64_t*>(off.request().ptr);
+        auto* lq_ptr = static_cast<uint32_t*>(lq.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::invert_routing(static_cast<const uint32_t*>(tb.ptr), nq, ks, m,
+                                 off_ptr, lq_ptr, n_threads);
+        }
+        return py::make_tuple(off, lq);
+      },
+      py::arg("terms"), py::arg("m"), py::arg("n_threads") = 0,
+      "Invert a batch's routing: terms[nq, ks] (sample-point ids per query) "
+      "-> CSR (list_off[m + 1], list_q[nq * ks]): the queries that selected "
+      "each list, ascending. Input of verify_topk_lists_sq4_batch.");
+
+  mod.def(
+      "verify_topk_lists_sq4_batch",
+      [](arr<uint8_t> CL4, arr<float> lo, arr<float> scale, arr<float> X,
+         arr<float> Q, arr<uint32_t> postings, arr<uint64_t> list_segs,
+         arr<uint64_t> list_off, arr<uint32_t> list_q, uint32_t k, uint32_t R,
+         uint32_t heap_factor, unsigned n_threads,
+         std::optional<arr<uint8_t>> C8, float lo8, float scale8, uint32_t R2) {
+        auto cb = CL4.request(), xb = X.request(), qb = Q.request();
+        auto lb = lo.request(), scb = scale.request();
+        auto pb = postings.request(), sb = list_segs.request();
+        auto ob = list_off.request(), lqb = list_q.request();
+        if (xb.ndim != 2 || qb.ndim != 2 || xb.shape[1] != qb.shape[1])
+          throw std::invalid_argument("X, Q must be 2-d with equal dim");
+        const uint32_t dim = uint32_t(xb.shape[1]);
+        if (lb.shape[0] != dim || scb.shape[0] != dim)
+          throw std::invalid_argument("lo, scale must have dim entries");
+        if (sb.ndim != 2 || sb.shape[1] != 2) throw std::invalid_argument("list_segs must be m x 2");
+        const uint32_t m = uint32_t(sb.shape[0]);
+        if (uint64_t(ob.shape[0]) != uint64_t(m) + 1) throw std::invalid_argument("list_off must have m + 1 entries");
+        const uint64_t nq = qb.shape[0];
+        if (cb.ndim != 2 || uint32_t(cb.shape[1]) != misifu::sq4_bytes(dim))
+          throw std::invalid_argument("CL4 must be records x sq4_bytes(dim)");
+        const uint8_t* c8_ptr = nullptr;
+        if (C8) {
+          auto c8b = C8->request();
+          if (c8b.ndim != 2 || uint32_t(c8b.shape[1]) != dim || uint64_t(c8b.shape[0]) != uint64_t(xb.shape[0]))
+            throw std::invalid_argument("C8 must be n x dim");
+          c8_ptr = static_cast<const uint8_t*>(c8b.ptr);
+        }
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto* ids_ptr = static_cast<uint32_t*>(ids.request().ptr);
+        auto* dist_ptr = static_cast<float*>(dist.request().ptr);
+        uint64_t screened;
+        {
+          py::gil_scoped_release rel;
+          screened = misifu::verify_topk_lists_sq4_batch(
+              static_cast<const uint8_t*>(cb.ptr), static_cast<const float*>(lb.ptr),
+              static_cast<const float*>(scb.ptr), static_cast<const float*>(xb.ptr), dim,
+              static_cast<const float*>(qb.ptr), nq, static_cast<const uint32_t*>(pb.ptr),
+              static_cast<const uint64_t*>(sb.ptr), static_cast<const uint64_t*>(ob.ptr),
+              static_cast<const uint32_t*>(lqb.ptr), m, k, R, heap_factor,
+              ids_ptr, dist_ptr, n_threads, c8_ptr, lo8, scale8, R2);
+        }
+        return py::make_tuple(ids, dist, screened);
+      },
+      py::arg("CL4"), py::arg("lo"), py::arg("scale"), py::arg("X"), py::arg("Q"),
+      py::arg("postings"), py::arg("list_segs"), py::arg("list_off"), py::arg("list_q"),
+      py::arg("k"), py::arg("R") = 100, py::arg("heap_factor") = 8, py::arg("n_threads") = 0,
+      py::arg("C8") = py::none(), py::arg("lo8") = 0.f, py::arg("scale8") = 1.f, py::arg("R2") = 0,
+      "Bulk form of verify_topk_lists_sq4_lm_segs: the batch's lists are "
+      "scanned once each (lists outer, id order) against every query that "
+      "selected them (list_off / list_q from invert_routing; list_segs[t] = "
+      "the record range of list t). Per-query keep heaps of R * heap_factor "
+      "records collapse to the R best distinct objects before the exact "
+      "refine; heap_factor = b reproduces the per-query kernel exactly. "
+      "Returns (ids, dist, records screened).");
 }
