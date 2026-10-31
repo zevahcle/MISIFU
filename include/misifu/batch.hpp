@@ -106,12 +106,19 @@ inline uint64_t verify_topk_lists_sq4_batch(
 
   const uint64_t CAP = H + std::max<uint64_t>(H / 2, 16);   // compaction buffer per query
   std::vector<uint64_t> buf(nq * CAP);
-  std::vector<uint32_t> cnt(nq, 0);
-  std::unique_ptr<std::atomic<uint64_t>[]> worst(new std::atomic<uint64_t>[nq]);
-  std::unique_ptr<std::atomic<uint8_t>[]> lock(new std::atomic<uint8_t>[nq]);
+  // per-query state on its own cache line: the lock, the count and the
+  // threshold are touched on every admission by whichever thread holds
+  // the list, and packed arrays would bounce one line between 64 queries
+  struct alignas(64) QState {
+    std::atomic<uint64_t> worst;
+    std::atomic<uint8_t> lock;
+    uint32_t cnt;
+  };
+  std::vector<QState> qs(nq);
   for (uint64_t q = 0; q < nq; ++q) {
-    worst[q].store(uint64_t(-1), std::memory_order_relaxed);
-    lock[q].store(0, std::memory_order_relaxed);
+    qs[q].worst.store(uint64_t(-1), std::memory_order_relaxed);
+    qs[q].lock.store(0, std::memory_order_relaxed);
+    qs[q].cnt = 0;
   }
 
   // ---- the scan: lists outer (dynamic chunks, id order = the stream's
@@ -137,7 +144,8 @@ inline uint64_t verify_topk_lists_sq4_batch(
           for (uint64_t qi = qb; qi < qe; ++qi) {
             const uint32_t q = list_q[qi];
             const uint8_t* qc = QC.data() + uint64_t(q) * dim;
-            uint64_t w = worst[q].load(std::memory_order_relaxed);
+            QState& st = qs[q];
+            uint64_t w = st.worst.load(std::memory_order_relaxed);
             const uint8_t* cv = CL4 + s * bpr;
             uint64_t* bp = buf.data() + uint64_t(q) * CAP;
             for (uint64_t i = s; i < se; ++i, cv += bpr) {
@@ -145,17 +153,17 @@ inline uint64_t verify_topk_lists_sq4_batch(
               if ((uint64_t(d) << 32) >= w) continue;      // d alone decides unless d == worst d
               const uint64_t key = (uint64_t(d) << 32) | postings[i];
               if (key >= w) continue;
-              while (lock[q].exchange(1, std::memory_order_acquire)) {}
-              uint32_t c = cnt[q];
+              while (st.lock.exchange(1, std::memory_order_acquire)) {}
+              uint32_t c = st.cnt;
               bp[c++] = key;
               if (c == CAP) {                               // compact: keep the H smallest
                 std::nth_element(bp, bp + (H - 1), bp + CAP);
                 c = uint32_t(H);
                 w = bp[H - 1];
-                worst[q].store(w, std::memory_order_relaxed);
+                st.worst.store(w, std::memory_order_relaxed);
               }
-              cnt[q] = c;
-              lock[q].store(0, std::memory_order_release);
+              st.cnt = c;
+              st.lock.store(0, std::memory_order_release);
             }
           }
         });
@@ -181,8 +189,8 @@ inline uint64_t verify_topk_lists_sq4_batch(
     };
     for (uint64_t q = qb; q < qe; ++q) {
       uint64_t* bp = buf.data() + q * CAP;
-      std::sort(bp, bp + cnt[q]);                   // ascending (d, id)
-      const uint32_t keep = std::min<uint64_t>(cnt[q], H);   // the H smallest records, as a heap would hold
+      std::sort(bp, bp + qs[q].cnt);                // ascending (d, id)
+      const uint32_t keep = std::min<uint64_t>(qs[q].cnt, H);   // the H smallest records, as a heap would hold
       screen.clear();
       for (uint32_t i = 0; i < keep; ++i) {
         if (!screen.empty() && uint32_t(screen.back()) == uint32_t(bp[i])) continue;
