@@ -21,16 +21,25 @@ PYBIND11_MODULE(_misifu, mod) {
       .def(
           "build",
           [](InvertedIndex& self, arr<uint32_t> sig, uint32_t m, uint32_t cap,
-             unsigned n_threads) {
+             unsigned n_threads, std::optional<arr<uint8_t>> depth) {
             auto b = sig.request();
             if (b.ndim != 2) throw std::invalid_argument("signatures must be n x k_b");
             uint64_t n = b.shape[0];
             uint32_t k_b = uint32_t(b.shape[1]);
+            const uint8_t* dptr = nullptr;
+            if (depth) {
+              auto db = depth->request();
+              if (db.ndim != 1 || uint64_t(db.shape[0]) != n)
+                throw std::invalid_argument("depth must have one uint8 entry per object");
+              dptr = static_cast<const uint8_t*>(db.ptr);
+            }
             py::gil_scoped_release rel;
-            self.build(static_cast<const uint32_t*>(b.ptr), n, k_b, m, cap, n_threads);
+            self.build(static_cast<const uint32_t*>(b.ptr), n, k_b, m, cap, n_threads, dptr);
           },
           py::arg("signatures"), py::arg("m"), py::arg("cap") = 0,
-          py::arg("n_threads") = 0)
+          py::arg("n_threads") = 0, py::arg("depth") = py::none(),
+          "depth (optional, n x uint8): per-object posting prefix b(o) <= k_b; "
+          "the object is posted under its first depth[o] signature terms only")
       .def(
           "merge",
           [](const InvertedIndex& self, arr<uint32_t> terms, uint32_t top_c,
@@ -217,15 +226,16 @@ PYBIND11_MODULE(_misifu, mod) {
           [](InvertedIndex& self, const std::string& sig_path, uint64_t n,
              uint32_t k_b, uint32_t m, const std::string& tmp_dir, uint32_t cap,
              uint64_t bucket_bytes, uint64_t skip_bytes,
-             const std::string& out_path) {
+             const std::string& out_path, const std::string& depth_path) {
             py::gil_scoped_release rel;
             self.build_external(sig_path, n, k_b, m, tmp_dir, cap, bucket_bytes,
-                                skip_bytes, out_path);
+                                skip_bytes, out_path, depth_path);
           },
           py::arg("sig_path"), py::arg("n"), py::arg("k_b"), py::arg("m"),
           py::arg("tmp_dir"), py::arg("cap") = 0,
           py::arg("bucket_bytes") = uint64_t(1) << 30,
-          py::arg("skip_bytes") = 0, py::arg("out_path") = "")
+          py::arg("skip_bytes") = 0, py::arg("out_path") = "",
+          py::arg("depth_path") = "")
       .def("save", &InvertedIndex::save, py::arg("path"))
       .def("load", &InvertedIndex::load, py::arg("path"))
       .def("load_mmap", &InvertedIndex::load_mmap, py::arg("path"))

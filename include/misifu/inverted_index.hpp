@@ -45,23 +45,38 @@ class InvertedIndex {
   // lowest-rank (closest) postings — hub/skew mitigation designed in from day
   // one. NOTE(scale): the build materializes a packed 8B/posting
   // temp buffer; fine to ~10^8 objects, revisit for 10^9 (streaming scatter).
+  // depth (optional, n entries): the per-object posting prefix b(o) <= k_b.
+  // Object o is posted under its first depth[o] signature terms only (0 =
+  // not posted; values above k_b are clipped). PLAN-LID WP4: b(o) from the
+  // object's own LID, read off the signature distances the inner search
+  // returns anyway. Lists stay (rank, id)-sorted, so a query-time rank cut
+  // (max_rank, the rank segments of the list-major stream) composes with
+  // the build-time prefix: rank r of a list holds the objects with b(o) > r.
+  // nullptr = k_b for every object (the fixed-b index, bit-identical to
+  // before).
   void build(const uint32_t* signatures, uint64_t n, uint32_t k_b, uint32_t m,
-             uint32_t cap = 0, unsigned n_threads = 0) {
+             uint32_t cap = 0, unsigned n_threads = 0,
+             const uint8_t* depth = nullptr) {
     reset_map();
     if (k_b == 0 || k_b > 256) throw std::invalid_argument("k_b must be in [1,256]");
     if (m == 0) throw std::invalid_argument("m must be positive");
     n_ = n; k_b_ = k_b; m_ = m;
-    const uint64_t np = n * uint64_t(k_b);
+    auto kb_of = [&](uint64_t o) -> uint32_t {
+      return depth ? std::min<uint32_t>(depth[o], k_b_) : k_b_;
+    };
 
     // 1. Count list lengths (validate terms on the way).
     auto cnt = std::make_unique<std::atomic<uint64_t>[]>(m);
     for (uint32_t j = 0; j < m; ++j) cnt[j].store(0, std::memory_order_relaxed);
     std::atomic<bool> bad{false};
-    parallel_for(np, n_threads, [&](uint64_t b, uint64_t e) {
-      for (uint64_t i = b; i < e; ++i) {
-        uint32_t s = signatures[i];
-        if (s >= m_) { bad.store(true, std::memory_order_relaxed); return; }
-        cnt[s].fetch_add(1, std::memory_order_relaxed);
+    parallel_for(n_, n_threads, [&](uint64_t b, uint64_t e) {
+      for (uint64_t o = b; o < e; ++o) {
+        const uint32_t kb = kb_of(o);
+        for (uint32_t r = 0; r < kb; ++r) {
+          uint32_t s = signatures[o * k_b_ + r];
+          if (s >= m_) { bad.store(true, std::memory_order_relaxed); return; }
+          cnt[s].fetch_add(1, std::memory_order_relaxed);
+        }
       }
     });
     if (bad.load()) throw std::invalid_argument("signature entry out of range [0, m)");
@@ -73,14 +88,16 @@ class InvertedIndex {
     for (uint32_t j = 0; j < m; ++j) cnt[j].store(offsets_[j], std::memory_order_relaxed);
 
     // 3. Scatter packed postings: key = rank<<32 | id (sortable as uint64).
-    std::vector<uint64_t> tmp(np);
+    std::vector<uint64_t> tmp(offsets_[m]);
     parallel_for(n_, n_threads, [&](uint64_t b, uint64_t e) {
-      for (uint64_t o = b; o < e; ++o)
-        for (uint32_t r = 0; r < k_b_; ++r) {
+      for (uint64_t o = b; o < e; ++o) {
+        const uint32_t kb = kb_of(o);
+        for (uint32_t r = 0; r < kb; ++r) {
           uint32_t s = signatures[o * k_b_ + r];
           uint64_t pos = cnt[s].fetch_add(1, std::memory_order_relaxed);
           tmp[pos] = (uint64_t(r) << 32) | uint64_t(o);
         }
+      }
     });
 
     // 4. Sort each list by (rank, id) → deterministic regardless of interleaving.
@@ -337,19 +354,36 @@ class InvertedIndex {
   // compatible file instead of materializing ids_/ranks_ in RAM. Hard RAM
   // floor becomes one bucket + offsets, independent of n. The object itself
   // stays empty; load(out_path) afterwards if serving is wanted here.
+  // depth_path (optional): raw n x uint8 file of per-object posting prefixes,
+  // the streamed twin of build()'s `depth` (same semantics, same output);
+  // the factory reads it alongside the signatures in the same two passes.
   void build_external(const std::string& sig_path, uint64_t n, uint32_t k_b,
                       uint32_t m, const std::string& tmp_dir, uint32_t cap = 0,
                       uint64_t bucket_bytes = 1ull << 30,
                       uint64_t skip_bytes = 0,
-                      const std::string& out_path = "") {
+                      const std::string& out_path = "",
+                      const std::string& depth_path = "") {
     reset_map();
     if (k_b == 0 || k_b > 256) throw std::invalid_argument("k_b must be in [1,256]");
     n_ = n; k_b_ = k_b; m_ = m;
     FILE* sf = std::fopen(sig_path.c_str(), "rb");
     if (!sf) throw std::runtime_error("cannot open signatures: " + sig_path);
     std::fseek(sf, long(skip_bytes), SEEK_SET);
+    FILE* df = nullptr;
+    if (!depth_path.empty()) {
+      df = std::fopen(depth_path.c_str(), "rb");
+      if (!df) throw std::runtime_error("cannot open depth file: " + depth_path);
+    }
     const uint64_t CHUNK = 1 << 20;  // rows per read
     std::vector<uint32_t> buf(CHUNK * k_b);
+    std::vector<uint8_t> dbuf(df ? CHUNK : 0);
+    auto read_depth = [&](uint64_t rows, const char* pass) {
+      if (df && std::fread(dbuf.data(), 1, rows, df) != rows)
+        throw std::runtime_error(std::string("short read in depth file (") + pass + ")");
+    };
+    auto kb_of = [&](uint64_t r) -> uint32_t {
+      return df ? std::min<uint32_t>(dbuf[r], k_b_) : k_b_;
+    };
     // pass 1: count list lengths
     std::vector<uint64_t> counts(m, 0);
     uint64_t done = 0;
@@ -357,9 +391,14 @@ class InvertedIndex {
       uint64_t rows = std::min(CHUNK, n - done);
       if (std::fread(buf.data(), 4, rows * k_b, sf) != rows * k_b)
         throw std::runtime_error("short read in signatures (pass 1)");
-      for (uint64_t i = 0; i < rows * k_b; ++i) {
-        if (buf[i] >= m_) throw std::invalid_argument("signature entry out of range");
-        ++counts[buf[i]];
+      read_depth(rows, "pass 1");
+      for (uint64_t r = 0; r < rows; ++r) {
+        const uint32_t kb = kb_of(r);
+        for (uint32_t k = 0; k < kb; ++k) {
+          uint32_t s = buf[r * k_b + k];
+          if (s >= m_) throw std::invalid_argument("signature entry out of range");
+          ++counts[s];
+        }
       }
       done += rows;
     }
@@ -389,6 +428,7 @@ class InvertedIndex {
     for (uint32_t b = 0; b < B; ++b)
       for (uint32_t j = bstart[b]; j < bstart[b + 1]; ++j) term2b[j] = b;
     std::fseek(sf, long(skip_bytes), SEEK_SET);
+    if (df) std::rewind(df);
     done = 0;
     auto flushb = [&](uint32_t b) {
       if (!wbuf[b].empty()) {
@@ -400,9 +440,11 @@ class InvertedIndex {
       uint64_t rows = std::min(CHUNK, n - done);
       if (std::fread(buf.data(), 4, rows * k_b, sf) != rows * k_b)
         throw std::runtime_error("short read in signatures (pass 2)");
+      read_depth(rows, "pass 2");
       for (uint64_t r = 0; r < rows; ++r) {
         uint64_t o = done + r;
-        for (uint32_t k = 0; k < k_b; ++k) {
+        const uint32_t kb = kb_of(r);
+        for (uint32_t k = 0; k < kb; ++k) {
           uint32_t s = buf[r * k_b + k];
           uint32_t b = term2b[s];
           wbuf[b].push_back(uint64_t(s));
@@ -413,6 +455,7 @@ class InvertedIndex {
       done += rows;
     }
     std::fclose(sf);
+    if (df) std::fclose(df);
     for (uint32_t b = 0; b < B; ++b) { flushb(b); std::fclose(bf[b]); }
     // final lengths (with cap) -> final offsets
     std::vector<uint64_t> final_off(m + 1, 0);

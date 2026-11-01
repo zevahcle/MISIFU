@@ -518,3 +518,47 @@ def test_verify_topk_lists_sq4_lm_segs_rank_prefix():
     ids_s, d_s, ev_s = _misifu.verify_topk_lists_sq4_lm_segs(CL4, lo32, sc32, X, Q, obj, segs, k, 50, 1)
     ids_t, d_t, ev_t = _misifu.verify_topk_lists_sq4_lm(CL4, lo32, sc32, X, Q, obj, starts, np.ascontiguousarray(terms[:, :4]), k, 50, 1)
     assert (ids_s == ids_t).all() and (ev_s == ev_t).all()
+
+
+def test_per_object_depth_prefix():
+    """PLAN-LID WP4: build with a per-object posting prefix b(o). Object o is
+    posted under its first depth[o] terms only; lists stay (rank, id)-sorted,
+    so a query-time rank cut composes with the build-time prefix."""
+    sig = np.array([[0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 1]], dtype=np.uint32)
+    depth = np.array([1, 3, 2, 0], dtype=np.uint8)
+    inv = _misifu.InvertedIndex()
+    inv.build(sig, m=3, depth=depth)
+    # kept: obj0 (0,r0); obj1 (2,r0) (0,r1) (1,r2); obj2 (1,r0) (2,r1); obj3 nothing
+    assert inv.postings_size == 6
+    assert list(inv.list_lengths()) == [2, 2, 2]
+    assert list(inv.list_prefix(0, 10)) == [0, 1]      # term 0: obj0 at r0, obj1 at r1
+    assert list(inv.list_prefix(1, 10)) == [2, 1]      # term 1: obj2 at r0, obj1 at r2
+    assert list(inv.list_prefix(2, 10)) == [1, 2]      # term 2: obj1 at r0, obj2 at r1
+    flat, off = inv.batch_merge(np.array([[0, 1, 2]], dtype=np.uint32), 10, "count", max_rank=1)
+    assert sorted(flat[: off[1]].tolist()) == [0, 1, 2]  # rank-0 layer: one object per list
+    ref = _misifu.InvertedIndex()
+    ref.build(sig, m=3)
+    assert ref.postings_size == 12                     # depth=None is the fixed-k_b build
+
+
+def test_depth_streamed_build_matches_in_memory(tmp_path, gaussian_setup):
+    X, Q, gt = gaussian_setup
+    n = len(X)
+    depth = np.random.default_rng(3).integers(1, 17, n).astype(np.uint8)
+    a = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X, depth=depth)
+    b = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X, depth=depth, low_memory=True,
+                                               chunk=4096, work_dir=tmp_path / "wk")
+    assert a._inv.postings_size == int(depth.sum()) == b._inv.postings_size
+    assert np.array_equal(a.list_lengths(), b.list_lengths())
+    for s in range(0, a._inv.vocab_size, 7):
+        assert np.array_equal(a._inv.list_prefix(s, 1 << 20), b._inv.list_prefix(s, 1 << 20))
+    art = MISIFU(alpha=0.02, k_b=16, seed=7).fit(
+        X, depth=depth, factory=tmp_path / "art", work_dir=tmp_path / "wk2", chunk=4096)
+    served = MISIFU.load(art, X, inner="brute")
+    assert np.array_equal(a.list_lengths(), served.list_lengths())
+    assert np.array_equal(np.load(art / "depth.npy"), depth)
+    # the callable form: b(o) from the signature distances, in the same pass
+    c = MISIFU(alpha=0.02, k_b=16, seed=7).fit(X, depth=lambda ids, d: np.full(len(ids), 4))
+    assert c._inv.postings_size == 4 * n
+    pred, _ = c.batch_query(Q, k=10, C=2000)
+    assert recall(pred, gt) > 0.5

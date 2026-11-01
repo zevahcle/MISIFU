@@ -539,29 +539,55 @@ struct Dedupe {
   std::vector<uint64_t> bits;
   std::vector<uint32_t> key, gen;
   std::vector<uint32_t> touched;
-  uint32_t mask = 0, cur = 0;
+  uint32_t mask = 0, full_mask = 0, cur = 0;
   bool hashed = false;
 
   void init(uint64_t n, uint64_t max_cand) {
     const uint64_t bm_bytes = (n + 63) / 64 * 8;
     uint64_t cap = 16;
     while (cap < 2 * max_cand) cap <<= 1;
+    const bool was_hashed = hashed;
     hashed = (max_cand > 0 && cap * 8 < bm_bytes);
     if (hashed) {
-      key.assign(cap, 0);
-      gen.assign(cap, 0);
-      mask = uint32_t(cap - 1);
+      // Allocated lazily in next_query() and KEPT across calls (the kernels
+      // hold one Dedupe per pool thread, thread_local): a table sized to the
+      // call's deepest query, assigned by every thread at every call, is a
+      // page-fault storm -- 64 threads x 128 MiB at 10^9 for one 7.5M-
+      // candidate query, ~2 s per call whether the call has 50 queries or
+      // 5,000 (LIDSOLO LOG 2026-10-31 r). Each thread grows to the largest
+      // query it meets, once per process.
+      if (!was_hashed) { key.clear(); gen.clear(); cur = 0; }
+      bits.clear(); bits.shrink_to_fit();
+      full_mask = uint32_t(cap - 1); mask = 0;
     } else {
-      bits.assign((n + 63) / 64, 0);
+      if (was_hashed) { key.clear(); key.shrink_to_fit(); gen.clear(); gen.shrink_to_fit(); }
+      if (bits.size() != (n + 63) / 64) bits.assign((n + 63) / 64, 0);
+      for (uint32_t id : touched) bits[id >> 6] &= ~(1ull << (id & 63));
+      touched.clear();
       touched.reserve(1 << 16);
     }
   }
-  void next_query() {
+  // cand_hint > 0: the records THIS query can touch. The probes then use a
+  // prefix of the table sized to the query (>= 2*cand_hint slots, load factor
+  // <= 0.5 still), not to the deepest query of the call: with per-query depths
+  // one 7.5M-candidate query otherwise makes every query probe a 128 MiB table
+  // instead of 16 MiB, and the same fixed scan runs 2.3x slower (LIDSOLO LOG
+  // 2026-10-31 r, Deep-1B). The generation stamps make any mask change safe.
+  void next_query(uint64_t cand_hint = 0) {
     if (hashed) {
       if (++cur == 0) {                 // wrapped: the stamps are stale
         std::fill(gen.begin(), gen.end(), 0);
         cur = 1;
       }
+      uint64_t c = 16;
+      if (cand_hint > 0) { while (c < 2 * cand_hint) c <<= 1; c = std::min<uint64_t>(c, uint64_t(full_mask) + 1); }
+      else c = uint64_t(full_mask) + 1;
+      if (c > key.size()) {               // grow once per thread to the largest query it meets
+        key.assign(c, 0);
+        gen.assign(c, 0);
+        cur = 1;
+      }
+      mask = uint32_t(c - 1);
     } else {
       for (uint32_t id : touched) bits[id >> 6] &= ~(1ull << (id & 63));
       touched.clear();
@@ -639,7 +665,7 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
   if (C8 && R2 < k) R2 = k;
   if (R < k) R = k;
   parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
-    Dedupe seen;
+    static thread_local Dedupe seen;   // scratch persists across calls (see Dedupe::init)
     seen.init(n, max_cand);
     std::vector<uint8_t> qc(dim);
     std::vector<uint8_t> q8(C8 ? dim : 0);
@@ -652,7 +678,12 @@ inline void verify_topk_lists_lm_impl(const uint8_t* CL, uint32_t bpr,
       return a.first != b.first ? a.first < b.first : a.second < b.second;
     };
     for (uint64_t qi = qb; qi < qe; ++qi) {
-      seen.next_query();
+      uint64_t cand_q = 0;
+      for (uint32_t t = 0; t < ks; ++t) {
+        const auto se = seg(qi, t);
+        cand_q += se.second - se.first;
+      }
+      seen.next_query(cand_q);
       const float* qv = Q + qi * xdim;
       quantize(qv, qc.data());
       screen.clear();

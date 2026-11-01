@@ -44,9 +44,17 @@ class MISIFU:
 
     # ---- build (bulk insertion; embarrassingly parallel in the inner index) ----
     def fit(self, X, sample_idx=None, low_memory=False, chunk=262_144,
-            work_dir=None, factory=None):
+            work_dir=None, factory=None, depth=None):
         """sample_idx: optional explicit sample (coverage-driven selection);
         default is uniform random at rate alpha.
+
+        depth: optional per-object posting prefix b(o) <= k_b (PLAN-LID
+        WP4). Either an array of n integers or a callable
+        depth(ids, dists) -> integers, applied to the inner search's output
+        (per chunk in the streamed build), e.g. b(o) from the LID of the
+        signature distances. Object o is posted under its first depth[o]
+        terms only; the lists stay rank-sorted, so query-time rank cuts
+        compose with it. None = k_b for every object.
 
         low_memory=True: X may be a np.memmap; signatures are
         computed in chunks and streamed to disk, and the inverted file is
@@ -74,18 +82,35 @@ class MISIFU:
             raise ValueError(f"sample too small: m={m} <= k_b={self.k_b}; "
                              f"raise alpha or lower k_b")
         self.inner.build(X[self.sample_idx])
+
+        def depth_of(ids, dists, a, b):             # the per-object prefix, uint8
+            if depth is None:
+                return None
+            d = depth(ids, dists) if callable(depth) else np.asarray(depth)[a:b]
+            return np.clip(np.asarray(d), 0, self.k_b).astype(np.uint8)
+
+        self.depth = None
         if low_memory:
             wd = pathlib.Path(work_dir or tempfile.mkdtemp(prefix="misi_"))
             wd.mkdir(parents=True, exist_ok=True)
             sig_path = wd / "signatures.npy"
             sig = np.lib.format.open_memmap(sig_path, mode="w+",
                                             dtype=np.uint32, shape=(n, self.k_b))
+            depth_path = ""
+            if depth is not None:                    # raw n x uint8, read by the factory
+                depth_path = str(wd / "depth.u8")
+                dep = np.memmap(depth_path, dtype=np.uint8, mode="w+", shape=(n,))
             for a in range(0, n, chunk):            # streamed signature pass
                 b = min(n, a + chunk)
-                ids, _ = self.inner.search(X[a:b], self.k_b)
+                ids, dists = self.inner.search(X[a:b], self.k_b)
                 sig[a:b] = ids
                 sig.flush()                          # cap dirty pages
+                if depth is not None:
+                    dep[a:b] = depth_of(ids, dists, a, b)
             del sig
+            if depth is not None:
+                dep.flush(); del dep
+                self.depth = np.memmap(depth_path, dtype=np.uint8, mode="r", shape=(n,))
             with open(sig_path, "rb") as fin:       # npy header length
                 assert fin.read(6) == b"\x93NUMPY"
                 fin.seek(8)
@@ -95,22 +120,26 @@ class MISIFU:
                 art.mkdir(parents=True, exist_ok=True)
                 self._inv.build_external(str(sig_path), n, self.k_b, m,
                                          str(wd), self.cap, 1 << 30, header,
-                                         str(art / "postings.misi"))
+                                         str(art / "postings.misi"), depth_path)
                 import shutil
                 shutil.copy(sig_path, art / "signatures.npy")
                 np.save(art / "sample_idx.npy", self.sample_idx)
+                if depth is not None:
+                    np.save(art / "depth.npy", np.asarray(self.depth))
                 (art / "meta.json").write_text(json.dumps(dict(
                     alpha=self.alpha, k_b=self.k_b, cap=self.cap,
-                    seed=self.seed, n=int(n), d=int(X.shape[1]))))
+                    seed=self.seed, n=int(n), d=int(X.shape[1]),
+                    per_object_depth=depth is not None)))
                 return art
             self._inv.build_external(str(sig_path), n, self.k_b, m, str(wd),
-                                     self.cap, 1 << 30, header)
+                                     self.cap, 1 << 30, header, "", depth_path)
             self.signatures = np.load(sig_path, mmap_mode="r")
             self._sig_dists = None
         else:
             sig, self._sig_dists = self.inner.search(X, self.k_b)  # n inner searches
             sig = np.ascontiguousarray(sig, dtype=np.uint32)
-            self._inv.build(sig, m, self.cap, self.n_threads)
+            self.depth = depth_of(sig, self._sig_dists, 0, n)
+            self._inv.build(sig, m, self.cap, self.n_threads, self.depth)
             self.signatures = sig                   # forward file (implicit graph)
         if self.bounds:
             if low_memory:
