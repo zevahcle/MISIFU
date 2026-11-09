@@ -805,6 +805,31 @@ PYBIND11_MODULE(_misifu, mod) {
       "Invert a batch's routing: terms[nq, ks] (sample-point ids per query) "
       "-> CSR (list_off[m + 1], list_q[nq * ks]): the queries that selected "
       "each list, ascending. Input of verify_topk_lists_sq4_batch.");
+  mod.def(
+      "invert_routing_csr",
+      [](arr<uint32_t> terms_flat, arr<uint64_t> q_off, uint32_t m, unsigned n_threads) {
+        auto tb = terms_flat.request(), ob = q_off.request();
+        if (tb.ndim != 1 || ob.ndim != 1 || ob.shape[0] < 1)
+          throw std::invalid_argument("terms_flat must be 1-d, q_off 1-d with nq + 1 entries");
+        const uint64_t nq = uint64_t(ob.shape[0]) - 1;
+        const auto* off_in = static_cast<const uint64_t*>(ob.ptr);
+        if (off_in[0] != 0 || off_in[nq] != uint64_t(tb.shape[0]))
+          throw std::invalid_argument("q_off must start at 0 and end at len(terms_flat)");
+        auto off = py::array_t<uint64_t>(uint64_t(m) + 1);
+        auto lq = py::array_t<uint32_t>(uint64_t(tb.shape[0]));
+        auto* off_ptr = static_cast<uint64_t*>(off.request().ptr);
+        auto* lq_ptr = static_cast<uint32_t*>(lq.request().ptr);
+        {
+          py::gil_scoped_release rel;
+          misifu::invert_routing_csr(static_cast<const uint32_t*>(tb.ptr), off_in, nq, m,
+                                     off_ptr, lq_ptr, n_threads);
+        }
+        return py::make_tuple(off, lq);
+      },
+      py::arg("terms_flat"), py::arg("q_off"), py::arg("m"), py::arg("n_threads") = 0,
+      "invert_routing for a ragged routing (a depth per query): query q's "
+      "list ids are terms_flat[q_off[q]:q_off[q + 1]]. Same CSR output; no "
+      "dummy list, no padding cost.");
 
   mod.def(
       "verify_topk_lists_sq4_batch",

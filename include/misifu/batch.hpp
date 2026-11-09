@@ -74,6 +74,42 @@ inline void invert_routing(const uint32_t* terms, uint64_t nq, uint32_t ks,
   });
 }
 
+// Ragged routing (a depth per query): terms_flat[q_off[nq]] holds query q's
+// list ids at terms_flat[q_off[q] .. q_off[q + 1]). Same output as
+// invert_routing on the dense [nq, ks] layout when every depth is ks. The
+// alternative -- padding the short rows with a dummy empty list -- costs one
+// contended atomic per dummy entry in the count pass and another in the
+// placement pass, plus the sort of the dummy list: at 10^6 points padded to
+// 8,192 that is ~8e9 entries through one cache line, ~30 min, and it was
+// read as a 7x slowdown of the scan kernel (LIDSOLO LOG 2026-11-08 t).
+inline void invert_routing_csr(const uint32_t* terms_flat, const uint64_t* q_off,
+                               uint64_t nq, uint32_t m, uint64_t* list_off,
+                               uint32_t* list_q, unsigned n_threads) {
+  std::unique_ptr<std::atomic<uint64_t>[]> cnt(new std::atomic<uint64_t>[m]);
+  for (uint32_t t = 0; t < m; ++t) cnt[t].store(0, std::memory_order_relaxed);
+  const uint64_t total = q_off[nq];
+  parallel_for(total, n_threads, [&](uint64_t b, uint64_t e) {
+    for (uint64_t i = b; i < e; ++i) {
+      if (terms_flat[i] >= m) throw std::out_of_range("invert_routing_csr: term >= m");
+      cnt[terms_flat[i]].fetch_add(1, std::memory_order_relaxed);
+    }
+  });
+  list_off[0] = 0;
+  for (uint32_t t = 0; t < m; ++t) list_off[t + 1] = list_off[t] + cnt[t].load();
+  for (uint32_t t = 0; t < m; ++t) cnt[t].store(list_off[t], std::memory_order_relaxed);
+  parallel_for(nq, n_threads, [&](uint64_t qb, uint64_t qe) {
+    for (uint64_t q = qb; q < qe; ++q)
+      for (uint64_t i = q_off[q]; i < q_off[q + 1]; ++i) {
+        const uint64_t pos = cnt[terms_flat[i]].fetch_add(1, std::memory_order_relaxed);
+        list_q[pos] = uint32_t(q);
+      }
+  });
+  parallel_for(m, n_threads, [&](uint64_t b, uint64_t e) {
+    for (uint64_t t = b; t < e; ++t)
+      std::sort(list_q + list_off[t], list_q + list_off[t + 1]);
+  });
+}
+
 // list_segs[m, 2] = the record range [s, e) scanned for list t (rank prefix
 // of the rank-ordered list, rs[t, 0] .. rs[t, b]); list_off / list_q from
 // invert_routing. Returns the records screened (sum over lists of

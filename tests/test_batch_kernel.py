@@ -76,6 +76,48 @@ def test_invert_routing_is_the_transpose(idx):
         assert set(qs.tolist()) == set(np.nonzero((idx["tg"] == t).any(1))[0].tolist())
 
 
+def test_invert_routing_csr_matches_padded_inversion(idx):
+    """A depth per query (ragged routing): the CSR inversion equals the dense
+    inversion of the same routing padded with an empty dummy list m, with the
+    dummy list's entries dropped."""
+    rng = np.random.default_rng(3)
+    tg, m = idx["tg"], idx["m"]
+    depth = rng.integers(1, tg.shape[1] + 1, size=len(tg))
+    flat = np.concatenate([tg[i, :depth[i]] for i in range(len(tg))]).astype(np.uint32)
+    q_off = np.concatenate([[0], np.cumsum(depth)]).astype(np.uint64)
+    off, lq = _misifu.invert_routing_csr(flat, q_off, m, 4)
+    padded = np.full(tg.shape, m, np.uint32)
+    for i in range(len(tg)):
+        padded[i, :depth[i]] = tg[i, :depth[i]]
+    off_p, lq_p = _misifu.invert_routing(padded, m + 1, 4)
+    assert np.array_equal(off, off_p[:m + 1])
+    assert np.array_equal(lq, lq_p[:off_p[m]])
+
+
+def test_ragged_batch_equals_per_query(idx):
+    """On a ragged routing the batched kernel (CSR inversion) answers every
+    query as the per-query kernel does on that query's own lists."""
+    rng = np.random.default_rng(5)
+    f, tg, R = idx, idx["tg"], 300
+    depth = rng.integers(1, tg.shape[1] + 1, size=len(tg))
+    flat = np.concatenate([tg[i, :depth[i]] for i in range(len(tg))]).astype(np.uint32)
+    q_off = np.concatenate([[0], np.cumsum(depth)]).astype(np.uint64)
+    off, lq = _misifu.invert_routing_csr(flat, q_off, f["m"], 4)
+    bids, bd, scr = _misifu.verify_topk_lists_sq4_batch(
+        f["CL4"], f["lo4"], f["scale4"], f["X"], f["Q"], f["obj"], f["list_segs"], off, lq,
+        10, R, B, 4)
+    segs = np.zeros((len(tg), tg.shape[1], 2), np.uint64)          # empty tails: [0, 0)
+    for i in range(len(tg)):
+        segs[i, :depth[i], 0] = f["rs"][tg[i, :depth[i]], 0]
+        segs[i, :depth[i], 1] = f["rs"][tg[i, :depth[i]], B]
+    ids, d, ev = _misifu.verify_topk_lists_sq4_lm_segs(
+        f["CL4"], f["lo4"], f["scale4"], f["X"], f["Q"], f["obj"], segs, 10, R, 4,
+        None, 0, None, 0.0, 1.0, 0)
+    assert np.array_equal(ids, bids)
+    assert np.array_equal(d, bd)
+    assert scr == ev.sum()
+
+
 def emulate(f, R):
     """The screen and refine in numpy: the R smallest distinct (SQ4 SSD, id)
     keys over the query's records, then the exact top-10 by (f32 d, id)."""
