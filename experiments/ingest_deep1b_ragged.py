@@ -139,7 +139,7 @@ def main(path):
               "per-query control (public queries; recall on base points differs from public by < 0.001 at k_s "
               "512). sharing = records summed over queries / distinct records. Part A's ratio at equal pairs = "
               "(kernel_s / pairs) ragged over fixed. Script misi2/deep1b_ragged_d0.py (d0, 2026-11-09, one "
-              "load of 865 GB, 4 h). LOG 2026-11-09 (q).")
+              "load of 865 GB, 4 h). Part B re-measured 2026-11-12 with the patched GRAFT router (per-thread scratch reused across calls, graft-ann d5a6ebc; the 11-09 control carried 0.145 ms per query of a per-call allocation), parts A and C from 11-09; part A's ragged route (57 router calls) still carries ~80 s of that allocation, its kernel rows do not. LOG 2026-11-09 (q), 2026-11-12 (b).")
     for k in sorted(mac):
         print(f"{k:55s} {mac[k]}")
 

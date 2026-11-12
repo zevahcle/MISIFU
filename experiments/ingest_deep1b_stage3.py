@@ -76,13 +76,16 @@ def main(dirname):
                 "deep1b/d2/floor-recall": best["recall"],
                 "deep1b/d2/floor-qps": best["qps"],
                 "deep1b/d2/floor-b-per-object": best["resident_b_per_object"]},
-        notes="Depth 2 is not a throughput sacrifice: at a 16 GB cap it beats "
-              "depth 1 (29.26 vs 20.87 qps) because its second hop is a "
-              "counted 9.2 MB pread rather than a walk through a 9.65 GiB "
-              "mapped graph. Depth 1 does not degrade below its footprint, it "
-              "collapses: 20.87 -> 0.94 -> 0.29 qps at 16/12/8 GB, all of it "
-              "in routing, recall unchanged. Rows at different thread counts "
-              "or query counts are not comparable to each other.")
+        notes="2026-11-12: the depth-1 rows at 16/12/8 GB and the depth-2 16 GB control "
+              "re-measured with the patched GRAFT router (per-thread scratch reused across "
+              "calls, graft-ann d5a6ebc; the 09-24 rows routed 500 queries per call and "
+              "carried 1.45 s per call = 2.9 ms per query of a per-call allocation; the "
+              "09-24 drop files are kept in pre-scratch/). With the patch depth 1 and depth 2 "
+              "serve at the same rate at 16 GB (25.9 vs 25.4 qps; route 10.9 vs 9.1 ms; the "
+              "scan term, 24-30 ms, varies with the array between days) and depth 1 still "
+              "collapses below its footprint: 1.84 / 0.40 qps at 12 / 8 GB, all of it in "
+              "routing (the mapped 9.65 GiB graph paging), recall unchanged. Rows at "
+              "different thread counts or query counts are not comparable to each other.")
     print(f"{len(rows)} rows; router {9882.3/188.7:.0f}x smaller")
     for r in rows:
         print(f"  depth {r['depth']} cap {r['cap']:>5} t={r['threads']:<3} "

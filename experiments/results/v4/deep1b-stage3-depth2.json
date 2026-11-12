@@ -1,10 +1,10 @@
 {
- "run_id": "e358b077-24d7-4e53-a458-dba40a354eb7",
- "timestamp": "2026-09-24T22:41:38-0700",
+ "run_id": "b8b07721-460a-4b63-8e61-d7d49067c09b",
+ "timestamp": "2026-11-12T10:52:16-0800",
  "system": {
   "name": "solo",
   "index": "depth-2: 400k-point level-2 router (189 MiB) over a 20M-point level-1 vocabulary served as an ordinary SOLO index (SQ4 stream on NVMe), object level on a rotational array; CSR offsets mmapped",
-  "commit": "9248134",
+  "commit": "ef2f1fb",
   "dirty": true
  },
  "dataset": {
@@ -48,9 +48,9 @@
     "nq": 500,
     "threads": 64,
     "recall": 0.9912,
-    "qps": 25.44,
-    "route_ms_per_query": 12.45,
-    "scan_ms_per_query": 26.87,
+    "qps": 25.92,
+    "route_ms_per_query": 10.93,
+    "scan_ms_per_query": 27.65,
     "resident_router_mib": 9882.3,
     "object_io_mb_per_query": 20.0,
     "peak_gb": 16.0,
@@ -69,8 +69,8 @@
     "threads": 64,
     "recall": 0.9912,
     "qps": 1.84,
-    "route_ms_per_query": 516.63,
-    "scan_ms_per_query": 27.16,
+    "route_ms_per_query": 501.66,
+    "scan_ms_per_query": 40.99,
     "resident_router_mib": 9882.3,
     "object_io_mb_per_query": 20.0,
     "peak_gb": 12.0,
@@ -89,8 +89,8 @@
     "threads": 64,
     "recall": 0.9912,
     "qps": 0.4,
-    "route_ms_per_query": 2442.25,
-    "scan_ms_per_query": 37.99,
+    "route_ms_per_query": 2440.59,
+    "scan_ms_per_query": 46.97,
     "resident_router_mib": 9882.3,
     "object_io_mb_per_query": 20.0,
     "peak_gb": 8.0,
@@ -108,9 +108,9 @@
     "nq": 500,
     "threads": 64,
     "recall": 0.9904,
-    "qps": 30.15,
-    "route_ms_per_query": 9.11,
-    "scan_ms_per_query": 24.05,
+    "qps": 25.44,
+    "route_ms_per_query": 9.12,
+    "scan_ms_per_query": 30.19,
     "resident_router_mib": 188.7,
     "object_io_mb_per_query": 20.0,
     "peak_gb": 16.0,
@@ -257,13 +257,13 @@
  "macros": {
   "deep1b/d2/router-mib": 188.7,
   "deep1b/d2/router-ratio": 52.4,
-  "deep1b/d2/qps-16g": 30.15,
-  "deep1b/d1/qps-16g": 25.44,
+  "deep1b/d2/qps-16g": 25.44,
+  "deep1b/d1/qps-16g": 25.92,
   "deep1b/d1/qps-8g": 0.4,
   "deep1b/d2/floor-gb": 0.5,
   "deep1b/d2/floor-recall": 0.9925,
   "deep1b/d2/floor-qps": 6.93,
   "deep1b/d2/floor-b-per-object": 0.537
  },
- "notes": "Depth 2 is not a throughput sacrifice: at a 16 GB cap it beats depth 1 (29.26 vs 20.87 qps) because its second hop is a counted 9.2 MB pread rather than a walk through a 9.65 GiB mapped graph. Depth 1 does not degrade below its footprint, it collapses: 20.87 -> 0.94 -> 0.29 qps at 16/12/8 GB, all of it in routing, recall unchanged. Rows at different thread counts or query counts are not comparable to each other."
+ "notes": "2026-11-12: the depth-1 rows at 16/12/8 GB and the depth-2 16 GB control re-measured with the patched GRAFT router (per-thread scratch reused across calls, graft-ann d5a6ebc; the 09-24 rows routed 500 queries per call and carried 1.45 s per call = 2.9 ms per query of a per-call allocation; the 09-24 drop files are kept in pre-scratch/). With the patch depth 1 and depth 2 serve at the same rate at 16 GB (25.9 vs 25.4 qps; route 10.9 vs 9.1 ms; the scan term, 24-30 ms, varies with the array between days) and depth 1 still collapses below its footprint: 1.84 / 0.40 qps at 12 / 8 GB, all of it in routing (the mapped 9.65 GiB graph paging), recall unchanged. Rows at different thread counts or query counts are not comparable to each other."
 }
