@@ -3,7 +3,13 @@
 Contract: build(X_sample) then search(Q, k) -> (ids, dists), ids indexing into
 the sample matrix (positions, not database ids). Any ANN library satisfying it
 plugs in: GRAFT, PiPNN, hnswlib, faiss, or the exact brute-force below.
+
+Optional: search_chunk(Q, k, first), where Q[0] is query number ``first`` of a
+larger batch, for a backend whose answers depend on batch position. The
+streamed builds use it so that they equal the in-memory build bit for bit.
 """
+import warnings
+
 import numpy as np
 
 from . import _misifu
@@ -55,12 +61,24 @@ class GraftInner:
         else:
             self._idx = graft.build(X_sample, metric=self.metric, **params)
 
-    def search(self, Q, k):
+    def search(self, Q, k, first=0):
         Q = as_store(Q)
         if isinstance(Q, Strings):
             Q = (Q.blob, Q.offsets)
         ef = self.ef or max(64, 4 * k)  # generous: inner recall enters squared
-        return self._idx.search(Q, k, ef=ef, threads=self.n_threads)
+        return self._idx.search(Q, k, ef=ef, threads=self.n_threads,
+                                **({"first": first} if first else {}))
+
+    def search_chunk(self, Q, k, first):
+        """GRAFT draws one entry root per batch position; ``first`` restores the
+        position. A GRAFT without that argument cannot, and says so."""
+        try:
+            return self.search(Q, k, first)
+        except TypeError:
+            warnings.warn("this GRAFT has no search(first=...): the streamed "
+                          "build will not be bit-identical to the in-memory one",
+                          stacklevel=2)
+            return self.search(Q, k)
 
 
 def resolve_inner(inner, n_threads=0, **params):

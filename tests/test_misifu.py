@@ -562,3 +562,24 @@ def test_depth_streamed_build_matches_in_memory(tmp_path, gaussian_setup):
     assert c._inv.postings_size == 4 * n
     pred, _ = c.batch_query(Q, k=10, C=2000)
     assert recall(pred, gt) > 0.5
+
+
+def test_three_build_modes_bit_identical_with_graft(tmp_path):
+    """In-memory, streamed and factory builds agree with an APPROXIMATE inner
+    index (the tests above use the exact one, which cannot disagree)."""
+    graft = pytest.importorskip("graft")
+    if "first" not in graft.Index.search.__doc__:
+        pytest.skip("installed graft has no search(first=...)")
+    X = np.random.default_rng(3).standard_normal((20_000, 32)).astype(np.float32)
+    def mk(threads):
+        return MISIFU(alpha=0.05, k_b=16, seed=7, inner="graft", n_threads=threads,
+                      inner_params=dict(T=8, harvest=50, ef=16))
+    a = mk(0).fit(X)
+    b = mk(2).fit(X, low_memory=True, chunk=3000, work_dir=tmp_path / "w1")
+    art = mk(1).fit(X, factory=tmp_path / "art", work_dir=tmp_path / "w2", chunk=4096)
+    a.save(tmp_path / "a")
+    b.save(tmp_path / "b")
+    for f in ("signatures.npy", "sample_idx.npy", "postings.misi"):
+        ref = (tmp_path / "a" / f).read_bytes()
+        assert (tmp_path / "b" / f).read_bytes() == ref, f
+        assert (art / f).read_bytes() == ref, f

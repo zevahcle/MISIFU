@@ -107,9 +107,11 @@ class MISIFU:
             if depth is not None:                    # raw n x uint8, read by the factory
                 depth_path = str(wd / "depth.u8")
                 dep = np.memmap(depth_path, dtype=np.uint8, mode="w+", shape=(n,))
+            search_chunk = getattr(self.inner, "search_chunk",
+                                   lambda Q, k, first: self.inner.search(Q, k))
             for a in range(0, n, chunk):            # streamed signature pass
                 b = min(n, a + chunk)
-                ids, dists = self.inner.search(X[a:b], self.k_b)
+                ids, dists = search_chunk(X[a:b], self.k_b, a)
                 sig[a:b] = ids
                 sig.flush()                          # cap dirty pages
                 if depth is not None:
