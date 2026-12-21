@@ -13,13 +13,18 @@ import numpy as np
 
 from . import _misifu
 from .inner import BruteInner, GraftInner, resolve_inner
+from .strings import Strings, as_store
 from .wide import wide_query
 
-__all__ = ["MISIFU", "BruteInner", "GraftInner", "recall", "wide_query"]
+__all__ = ["MISIFU", "BruteInner", "GraftInner", "Strings", "recall",
+           "wide_query"]
 
 
 class MISIFU:
     """Shared-neighbor inverted index over a linear-size sample.
+
+    The database is a float matrix (squared L2) or a Strings store (edit
+    distance); queries are of the same kind.
 
     Parameters
     ----------
@@ -68,7 +73,9 @@ class MISIFU:
         path; use MISIFU.load() to serve."""
         if factory is not None:
             low_memory = True
-        X = np.ascontiguousarray(X, dtype=np.float32)
+        X = as_store(X)
+        if isinstance(X, Strings) and self.bounds:
+            raise NotImplementedError("bounds=True is implemented for vectors only")
         n = X.shape[0]
         if sample_idx is not None:
             self.sample_idx = np.sort(np.asarray(sample_idx)).astype(np.uint64)
@@ -128,7 +135,7 @@ class MISIFU:
                     np.save(art / "depth.npy", np.asarray(self.depth))
                 (art / "meta.json").write_text(json.dumps(dict(
                     alpha=self.alpha, k_b=self.k_b, cap=self.cap,
-                    seed=self.seed, n=int(n), d=int(X.shape[1]),
+                    seed=self.seed, n=int(n), **self._kind(X),
                     per_object_depth=depth is not None)))
                 return art
             self._inv.build_external(str(sig_path), n, self.k_b, m, str(wd),
@@ -160,7 +167,12 @@ class MISIFU:
         improvement of the k-th best distance (adaptive C).
         Portable across datasets, unlike a tuned C; budget adapts per query.
         """
-        q = np.ascontiguousarray(q, dtype=np.float32).reshape(1, -1)
+        if isinstance(self._X, Strings):
+            if patience is not None:
+                raise NotImplementedError("patience is implemented for vectors only")
+            q = Strings([q])
+        else:
+            q = np.ascontiguousarray(q, dtype=np.float32).reshape(1, -1)
         terms, _ = self.inner.search(q, k_s or self.k_b)  # k_s: query-time recall knob
         if patience is None:                              # native single-query path
             if getattr(self, "residency", "ram") == "disk":
@@ -171,8 +183,7 @@ class MISIFU:
                 flat, off = self._inv.batch_merge(
                     np.ascontiguousarray(terms, np.uint32), C, scoring,
                     self.n_threads)
-            ids, d = _misifu.verify_topk(self._X, q, flat, off, k,
-                                         self.n_threads)
+            ids, d = self._verify(q, flat, off, k)
             keep = ids[0] != np.iinfo(np.uint32).max
             self.last_evals = int(off[1] - off[0])
             return ids[0][keep], d[0][keep]
@@ -210,6 +221,9 @@ class MISIFU:
         scoring: count | idf | rank | rank_idf (rank-agreement weighting).
         max_rank: scan only postings with build rank < max_rank (cost knob).
         use_obj_weight: apply compute_obj_weight() normalizer."""
+        if isinstance(self._X, Strings) and (patience is not None or use_bounds):
+            raise NotImplementedError("patience and bounds are implemented for "
+                                      "vectors only")
         if patience is not None:                     # adaptive-C stays per-query
             out_i, out_d = [], []
             for q in Q:
@@ -219,14 +233,14 @@ class MISIFU:
                 out_d.append(np.pad(d.astype(np.float32), (0, k - d.size),
                                     constant_values=np.inf))
             return np.stack(out_i), np.stack(out_d)
-        Q = np.ascontiguousarray(Q, dtype=np.float32)
+        Q = as_store(Q)
         terms, tdists = self.inner.search(Q, k_s or self.k_b)
         terms = np.ascontiguousarray(terms, np.uint32)
         if gen_r:                        # generate-and-score path
             flat, off = self._inv.batch_merge_gen(
                 terms, gen_r, C, scoring, self.signatures, self.n_threads,
                 gen_rank)
-            return _misifu.verify_topk(self._X, Q, flat, off, k, self.n_threads)
+            return self._verify(Q, flat, off, k)
         if use_bounds:
             qdist = np.sqrt(np.maximum(np.ascontiguousarray(tdists, np.float32), 0))
             flat, off, lb, _ub = self._inv.batch_merge_bounds(
@@ -249,7 +263,20 @@ class MISIFU:
             flat, off = self._inv.batch_merge(
                 terms, C, scoring, self.n_threads,
                 max_rank, self.obj_weight if use_obj_weight else None)
-        return _misifu.verify_topk(self._X, Q, flat, off, k, self.n_threads)
+        return self._verify(Q, flat, off, k)
+
+    def _verify(self, Q, flat, off, k):
+        """Exact top-k among each query's candidates, by the true distance."""
+        X = self._X
+        if isinstance(X, Strings):
+            return _misifu.verify_topk_strings(X.blob, X.offsets, Q.blob, Q.offsets,
+                                               flat, off, k, self.n_threads)
+        return _misifu.verify_topk(X, Q, flat, off, k, self.n_threads)
+
+    @staticmethod
+    def _kind(X):
+        """The dataset's kind, recorded in meta.json and checked at load."""
+        return dict(metric=X.metric) if isinstance(X, Strings) else dict(d=int(X.shape[1]))
 
     def _attach_bounds(self, X, sig):
         """Quantize signature distances for triangle bounds.
@@ -274,7 +301,7 @@ class MISIFU:
         np.save(d / "sample_idx.npy", self.sample_idx)
         (d / "meta.json").write_text(json.dumps(dict(
             alpha=self.alpha, k_b=self.k_b, cap=self.cap, seed=self.seed,
-            n=int(self._X.shape[0]), d=int(self._X.shape[1]))))
+            n=int(self._X.shape[0]), **self._kind(self._X))))
         return d
 
     @classmethod
@@ -294,10 +321,11 @@ class MISIFU:
         self = cls(alpha=meta["alpha"], k_b=meta["k_b"], inner=inner,
                    cap=meta["cap"], seed=meta["seed"], n_threads=n_threads,
                    inner_params=inner_params)
-        X = np.ascontiguousarray(X, dtype=np.float32)
-        if X.shape[0] != meta["n"] or X.shape[1] != meta["d"]:
-            raise ValueError(f"dataset mismatch: artifact expects "
-                             f"{meta['n']}x{meta['d']}, got {X.shape}")
+        X = as_store(X)
+        want = {key: meta[key] for key in ("d", "metric") if key in meta}
+        if X.shape[0] != meta["n"] or cls._kind(X) != want:
+            raise ValueError(f"dataset mismatch: artifact expects n={meta['n']} "
+                             f"{want}, got n={X.shape[0]} {cls._kind(X)}")
         self.residency = residency
         self.sample_idx = np.load(d / "sample_idx.npy")
         if residency == "disk":

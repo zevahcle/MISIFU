@@ -4,6 +4,7 @@
 #include <pybind11/stl.h>
 
 #include "misifu/batch.hpp"
+#include "misifu/strings.hpp"
 #include "misifu/brute.hpp"
 #include "misifu/inverted_index.hpp"
 
@@ -276,6 +277,63 @@ PYBIND11_MODULE(_misifu, mod) {
       .def_property_readonly("vocab_size", &InvertedIndex::vocab_size)
       .def_property_readonly("k_build", &InvertedIndex::k_build)
       .def_property_readonly("postings_size", &InvertedIndex::postings_size);
+
+  auto store = [](const arr<uint8_t>& blob, const arr<int64_t>& off) {
+    const int64_t n = int64_t(off.size()) - 1;
+    const int64_t* o = off.data();
+    if (off.ndim() != 1 || n < 0 || o[0] != 0 || o[n] != int64_t(blob.size()))
+      throw std::invalid_argument("offsets must run from 0 to len(blob)");
+    for (int64_t i = 0; i < n; ++i)
+      if (o[i + 1] < o[i]) throw std::invalid_argument("offsets must not decrease");
+    return misifu::StringStore{blob.data(), o};
+  };
+  mod.def(
+      "knn_strings",
+      [store](arr<uint8_t> xblob, arr<int64_t> xoff, arr<uint8_t> qblob,
+              arr<int64_t> qoff, uint32_t k, unsigned n_threads) {
+        const auto X = store(xblob, xoff), Q = store(qblob, qoff);
+        const uint64_t n = xoff.size() - 1, nq = qoff.size() - 1;
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto* ip = ids.mutable_data();
+        auto* dp = dist.mutable_data();
+        {
+          py::gil_scoped_release rel;
+          misifu::knn_strings(X, n, Q, nq, k, ip, dp, n_threads);
+        }
+        return py::make_tuple(ids, dist);
+      },
+      py::arg("xblob"), py::arg("xoff"), py::arg("qblob"), py::arg("qoff"),
+      py::arg("k"), py::arg("n_threads") = 0,
+      "Exact k-NN of byte strings under the edit distance; ties by smaller id.");
+  mod.def(
+      "verify_topk_strings",
+      [store](arr<uint8_t> xblob, arr<int64_t> xoff, arr<uint8_t> qblob,
+              arr<int64_t> qoff, arr<uint32_t> cand_flat, arr<uint64_t> cand_off,
+              uint32_t k, unsigned n_threads) {
+        const auto X = store(xblob, xoff), Q = store(qblob, qoff);
+        const uint64_t n = xoff.size() - 1, nq = qoff.size() - 1;
+        if (cand_off.ndim() != 1 || uint64_t(cand_off.size()) != nq + 1 ||
+            cand_off.data()[nq] > uint64_t(cand_flat.size()))
+          throw std::invalid_argument("cand_off must have nq+1 entries within cand_flat");
+        const uint32_t* cf = cand_flat.data();
+        for (uint64_t i = 0; i < uint64_t(cand_flat.size()); ++i)
+          if (cf[i] >= n) throw std::invalid_argument("candidate id out of range");
+        auto ids = py::array_t<uint32_t>({nq, uint64_t(k)});
+        auto dist = py::array_t<float>({nq, uint64_t(k)});
+        auto* ip = ids.mutable_data();
+        auto* dp = dist.mutable_data();
+        const uint64_t* co = cand_off.data();
+        {
+          py::gil_scoped_release rel;
+          misifu::verify_topk_strings(X, Q, nq, cf, co, k, ip, dp, n_threads);
+        }
+        return py::make_tuple(ids, dist);
+      },
+      py::arg("xblob"), py::arg("xoff"), py::arg("qblob"), py::arg("qoff"),
+      py::arg("cand_flat"), py::arg("cand_off"), py::arg("k"),
+      py::arg("n_threads") = 0,
+      "verify_topk for byte strings under the edit distance.");
 
   mod.def(
       "verify_topk",
