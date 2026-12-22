@@ -1,0 +1,59 @@
+{
+ "script": "experiments/build_modes_identity.py",
+ "date": "2026-12-21",
+ "data": "sift200k",
+ "n": 200000,
+ "alpha": 0.02,
+ "k_b": 64,
+ "seed": 1,
+ "inner_ef": 256,
+ "graft": {
+  "T": 16,
+  "harvest": 400,
+  "file": "graft",
+  "commit": "b9089b1"
+ },
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "bit_identical": true,
+ "builds": [
+  {
+   "mode": "memory",
+   "threads": 8,
+   "chunk": null,
+   "seconds": 1.8068828582763672,
+   "peak_rss_gb": 0.451904296875,
+   "sha256": {
+    "sample_idx.npy": "67676c8ee398df30a631f9fcd9941d9ccb40ee5e8e13deedafc48ca786f35071",
+    "signatures.npy": "9e20c71e8730fbf79dbbe34eaaf6ab15ab27660723b23581078146be1f4ead04",
+    "postings.misi": "d73581a61d81a6040e8094cc240657df4666089bb3198053950e874172ac2353"
+   },
+   "objects_differing_from_memory": 0
+  },
+  {
+   "mode": "streamed",
+   "threads": 4,
+   "chunk": 50000,
+   "seconds": 2.845180034637451,
+   "peak_rss_gb": 0.877593994140625,
+   "sha256": {
+    "sample_idx.npy": "67676c8ee398df30a631f9fcd9941d9ccb40ee5e8e13deedafc48ca786f35071",
+    "signatures.npy": "9e20c71e8730fbf79dbbe34eaaf6ab15ab27660723b23581078146be1f4ead04",
+    "postings.misi": "d73581a61d81a6040e8094cc240657df4666089bb3198053950e874172ac2353"
+   },
+   "objects_differing_from_memory": 0
+  },
+  {
+   "mode": "factory",
+   "threads": 1,
+   "chunk": 30000,
+   "seconds": 8.866176128387451,
+   "peak_rss_gb": 0.8381195068359375,
+   "sha256": {
+    "sample_idx.npy": "67676c8ee398df30a631f9fcd9941d9ccb40ee5e8e13deedafc48ca786f35071",
+    "signatures.npy": "9e20c71e8730fbf79dbbe34eaaf6ab15ab27660723b23581078146be1f4ead04",
+    "postings.misi": "d73581a61d81a6040e8094cc240657df4666089bb3198053950e874172ac2353"
+   },
+   "objects_differing_from_memory": 0
+  }
+ ]
+}
