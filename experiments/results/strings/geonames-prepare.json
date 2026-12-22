@@ -1,0 +1,53 @@
+{
+ "script": "experiments/geonames_prepare.py",
+ "date": "2026-12-22",
+ "source": "https://download.geonames.org/export/dump/allCountries.zip",
+ "source_last_modified": "2026-12-22T03:02:04Z",
+ "licence": "CC BY 4.0",
+ "sha256": "5005f211b5e8438f1055d8540bf3bace9599efd496488a7d72d4fc171f44fd50",
+ "rows": 13485562,
+ "malformed_rows": 0,
+ "empty_ascii": 0,
+ "non_ascii_asciiname": 410,
+ "lists": {
+  "ascii": {
+   "distinct": 8162179,
+   "sha256": "7a47478aca407800754e54bb0c3cfb7f0e0d0ac24df8b829353f367be1af1ed4",
+   "bytes_mean": 14.707682593091869,
+   "over_64_bytes": 0.0007401209897504085,
+   "ascii_only": 0.9999557716144182,
+   "bytes_p1": 5.0,
+   "bytes_p10": 7.0,
+   "bytes_p50": 13.0,
+   "bytes_p90": 24.0,
+   "bytes_p99": 43.0,
+   "bytes_p100": 180.0
+  },
+  "name": {
+   "distinct": 8289442,
+   "sha256": "91ac593364b0ac550b5eae04f55104f599173664cc09394991025dad1fc6bb4b",
+   "bytes_mean": 15.04338784202845,
+   "over_64_bytes": 0.0007914887395315632,
+   "ascii_only": 0.7596628337588948,
+   "bytes_p1": 5.0,
+   "bytes_p10": 8.0,
+   "bytes_p50": 13.0,
+   "bytes_p90": 25.0,
+   "bytes_p99": 43.0,
+   "bytes_p100": 180.0
+  },
+  "all": {
+   "distinct": 18373638,
+   "sha256": "4bef0c2cd3c90506f56e41d8c50f8bf0b5f37583411733c9762b66230eee5fa4",
+   "bytes_mean": 15.327273455588927,
+   "over_64_bytes": 0.0022172527835804755,
+   "ascii_only": 0.6921467049693697,
+   "bytes_p1": 5.0,
+   "bytes_p10": 8.0,
+   "bytes_p50": 13.0,
+   "bytes_p90": 25.0,
+   "bytes_p99": 47.0,
+   "bytes_p100": 524.0
+  }
+ }
+}
