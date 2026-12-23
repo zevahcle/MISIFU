@@ -6,7 +6,8 @@ queries (1000 to choose settings, 1000 to report). Same code for all vote arms:
   fixed   4,000 pivots, exact inner search
   misi5, misi10   m = 5%, 10% of n, GRAFT inside
   graft   GRAFT on the whole database (reference)
-k_b = 32. Vote dials: k_s x C, idf. For each target the fastest setting reaching
+  Variants: fixed16000 (any pivot count), misi5-kb48 (any k_b, default 32).
+Vote dials: k_s x C, idf; k_s from KS (default 32,64). For each target the fastest setting reaching
 it on the choosing queries is timed on the reporting ones (median of 3).
 The seed draws the sample (and GRAFT's trees); the data and queries are fixed.
 One process per run: peak RSS of the build is the process's own, minus nothing;
@@ -22,6 +23,7 @@ from misifu import MISIFU, Strings, _misifu
 K, NQ, FULL = 10, 1000, 0
 TH = int(os.environ.get("OMP_NUM_THREADS", 16))
 TARGETS = (0.95, 0.98, 0.99, 0.995)
+KSS = [int(x) for x in os.environ.get("KS", "32,64").split(",")]
 SIZES = [int(s) for s in os.environ.get("SIZES", "100000,1000000,0").split(",")]
 mode, work = sys.argv[1], pathlib.Path(sys.argv[2])
 
@@ -49,6 +51,8 @@ if mode == "prep":
     raise SystemExit
 
 n, system, seed, outdir = int(sys.argv[3]), sys.argv[4], int(sys.argv[5]), pathlib.Path(sys.argv[6])
+base, _, kb = system.partition("-kb")
+k_b, fixed = int(kb or 32), base.startswith("fixed")
 S = Strings(blob=np.load(work / "blob.npy"), offsets=np.load(work / "offsets.npy"))
 N = len(S) - 2 * NQ
 n = n or N
@@ -58,7 +62,7 @@ del S
 k = np.load(work / f"kth-{n}.npy")
 kth = {"choose": k[:NQ], "report": k[NQ:]}
 out = dict(script="experiments/strings_growth.py", date=time.strftime("%Y-%m-%d %H:%M"),
-           machine=platform.platform(), threads=TH, n=n, system=system, seed=seed, k_b=32,
+           machine=platform.platform(), threads=TH, n=n, system=system, seed=seed, k_b=k_b,
            load=os.getloadavg(), rss_data_gb=rss_gb())
 t = time.perf_counter()
 if system == "graft":
@@ -66,8 +70,8 @@ if system == "graft":
     g = graft.build((X.blob, X.offsets), metric="levenshtein", threads=TH, T=16,
                     harvest=400, harvest_cap=64, alpha=1.0, seed=seed)
 else:
-    m = {"fixed": 4000, "misi5": n // 20, "misi10": n // 10}[system]
-    ix = MISIFU(k_b=32, seed=seed, n_threads=TH, inner="brute" if system == "fixed" else "graft")
+    m = int(base[5:] or 4000) if fixed else n * int(base[4:]) // 100
+    ix = MISIFU(k_b=k_b, seed=seed, n_threads=TH, inner="brute" if fixed else "graft")
     sample = np.random.default_rng(seed).choice(n, size=m, replace=False)
     ix.fit(X, sample_idx=sample)
     out["m"] = m
@@ -78,12 +82,12 @@ if system == "graft":
 else:
     L = np.asarray(ix.list_lengths()).astype(np.int64)
     out["postings"] = {}
-    for ks in (32, 64):
+    for ks in KSS:
         p = L[np.asarray(ix.inner.search(QS["report"], ks)[0]).astype(np.int64)].sum(1)
         out["postings"][ks] = dict(mean=float(p.mean()), p50=float(np.median(p)),
                                    p99=float(np.percentile(p, 99)), max=int(p.max()),
-                                   hub_factor=float(p.mean() / (ks * 32 * n / out["m"])))
-    dials = [dict(k_s=ks, C=C) for ks in (32, 64)
+                                   hub_factor=float(p.mean() / (ks * k_b * n / out["m"])))
+    dials = [dict(k_s=ks, C=C) for ks in KSS
              for C in (500, 1000, 2000, 5000, 10000, 20000, 50000, 100000) if C <= n // 5]
 
 

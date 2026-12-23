@@ -1,0 +1,322 @@
+{
+ "script": "experiments/strings_growth.py",
+ "date": "2026-12-23 09:46",
+ "machine": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36",
+ "threads": 16,
+ "n": 8160179,
+ "system": "misi5-kb48",
+ "seed": 1,
+ "k_b": 48,
+ "load": [
+  13.94482421875,
+  15.6044921875,
+  11.72998046875
+ ],
+ "rss_data_gb": 0.32874298095703125,
+ "m": 408008,
+ "build_seconds": 1223.8690797165036,
+ "peak_rss_gb": 8.193794250488281,
+ "postings": {
+  "32": {
+   "mean": 67520.024,
+   "p50": 61209.0,
+   "p99": 166891.09999999998,
+   "max": 203305,
+   "hub_factor": 2.1979123303289874
+  },
+  "64": {
+   "mean": 135477.54,
+   "p50": 124032.0,
+   "p99": 308208.51,
+   "max": 384622,
+   "hub_factor": 2.2050329517702676
+  },
+  "128": {
+   "mean": 265101.259,
+   "p50": 244577.5,
+   "p99": 570217.83,
+   "max": 665264,
+   "hub_factor": 2.1573945454382484
+  }
+ },
+ "choose": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 500
+   },
+   "seconds": 0.7482717856764793,
+   "recall": 0.9664,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 1000
+   },
+   "seconds": 0.7680133879184723,
+   "recall": 0.9791,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 2000
+   },
+   "seconds": 0.8017191737890244,
+   "recall": 0.9873,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": 0.9791132658720016,
+   "recall": 0.992,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 10000
+   },
+   "seconds": 1.2516878843307495,
+   "recall": 0.9936,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 20000
+   },
+   "seconds": 1.6912083178758621,
+   "recall": 0.9947,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 50000
+   },
+   "seconds": 2.5032918378710747,
+   "recall": 0.995,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 100000
+   },
+   "seconds": 2.796209953725338,
+   "recall": 0.995,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 500
+   },
+   "seconds": 1.3284173682332039,
+   "recall": 0.9671,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 1000
+   },
+   "seconds": 1.3366287127137184,
+   "recall": 0.9802,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 2000
+   },
+   "seconds": 1.3902905955910683,
+   "recall": 0.9884,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 5000
+   },
+   "seconds": 1.5505172908306122,
+   "recall": 0.9942,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 10000
+   },
+   "seconds": 1.8544636368751526,
+   "recall": 0.9956,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 20000
+   },
+   "seconds": 2.43916817009449,
+   "recall": 0.9967,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 50000
+   },
+   "seconds": 3.712744489312172,
+   "recall": 0.9975,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 100000
+   },
+   "seconds": 4.801683127880096,
+   "recall": 0.9976,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 500
+   },
+   "seconds": 2.4332344830036163,
+   "recall": 0.9596,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 1000
+   },
+   "seconds": 2.4635754227638245,
+   "recall": 0.9773,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 2000
+   },
+   "seconds": 2.516494996845722,
+   "recall": 0.988,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 5000
+   },
+   "seconds": 2.7407579347491264,
+   "recall": 0.9943,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 10000
+   },
+   "seconds": 2.9842171743512154,
+   "recall": 0.9973,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 20000
+   },
+   "seconds": 3.6095359548926353,
+   "recall": 0.9979,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 50000
+   },
+   "seconds": 5.214478962123394,
+   "recall": 0.9991,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 128,
+    "C": 100000
+   },
+   "seconds": 7.35962750762701,
+   "recall": 0.9996,
+   "dist_per_query": null
+  }
+ ],
+ "report": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 500
+   },
+   "seconds": [
+    0.7031671479344368,
+    0.7062373980879784,
+    0.6996578574180603
+   ],
+   "recall": 0.9706,
+   "dist_per_query": null,
+   "target": 0.95,
+   "qps": 1422.1369740288833
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 2000
+   },
+   "seconds": [
+    0.7869259119033813,
+    0.7758122980594635,
+    0.7954400032758713
+   ],
+   "recall": 0.9879,
+   "dist_per_query": null,
+   "target": 0.98,
+   "qps": 1270.7676604284698
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": [
+    0.9286655932664871,
+    0.9461804106831551,
+    0.9437242522835732
+   ],
+   "recall": 0.9934,
+   "dist_per_query": null,
+   "target": 0.99,
+   "qps": 1059.6315582441098
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 10000
+   },
+   "seconds": [
+    1.8482664301991463,
+    1.8518599346280098,
+    1.8026304244995117
+   ],
+   "recall": 0.9965,
+   "dist_per_query": null,
+   "target": 0.995,
+   "qps": 541.047537119555
+  }
+ ]
+}
