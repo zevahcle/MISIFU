@@ -1,0 +1,523 @@
+{
+ "script": "experiments/strings_baselines.py",
+ "date": "2026-12-22",
+ "machine": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36",
+ "threads": 16,
+ "group": "nmslib",
+ "load_at_start": [
+  1.275390625,
+  7.7177734375,
+  10.92822265625
+ ],
+ "forced": false,
+ "data": {
+  "source": "data/geonames/ascii.txt",
+  "sha256": "7a47478aca407800754e54bb0c3cfb7f0e0d0ac24df8b829353f367be1af1ed4",
+  "n": 1000000,
+  "tune": 1000,
+  "test": 1000,
+  "split_seed": 1
+ },
+ "kernel_ns": {
+  "misi": 114.0656627714634,
+  "nmslib": 748.5062599182129
+ },
+ "systems": [
+  {
+   "system": "nmslib-napp",
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 1000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 96.80028762668371,
+   "load": 13.4296875,
+   "tune": [
+    {
+     "dial": {
+      "value": 12
+     },
+     "seconds": 1.4334489777684212,
+     "recall": 0.872
+    },
+    {
+     "dial": {
+      "value": 10
+     },
+     "seconds": 1.6054578721523285,
+     "recall": 0.9419
+    },
+    {
+     "dial": {
+      "value": 8
+     },
+     "seconds": 2.69177920371294,
+     "recall": 0.9753
+    },
+    {
+     "dial": {
+      "value": 6
+     },
+     "seconds": 5.7426610216498375,
+     "recall": 0.9947
+    },
+    {
+     "dial": {
+      "value": 5
+     },
+     "seconds": 8.937417089939117,
+     "recall": 0.998
+    },
+    {
+     "dial": {
+      "value": 4
+     },
+     "seconds": 14.16992899775505,
+     "recall": 0.9995
+    },
+    {
+     "dial": {
+      "value": 3
+     },
+     "seconds": 22.41256472468376,
+     "recall": 0.9996
+    },
+    {
+     "dial": {
+      "value": 2
+     },
+     "seconds": 34.81586952507496,
+     "recall": 0.9999
+    }
+   ]
+  },
+  {
+   "system": "nmslib-napp",
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 4000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 388.26598247885704,
+   "load": 13.59521484375,
+   "tune": [
+    {
+     "dial": {
+      "value": 12
+     },
+     "seconds": 0.8585842028260231,
+     "recall": 0.7008
+    },
+    {
+     "dial": {
+      "value": 10
+     },
+     "seconds": 0.9017097279429436,
+     "recall": 0.8309
+    },
+    {
+     "dial": {
+      "value": 8
+     },
+     "seconds": 1.0116965845227242,
+     "recall": 0.9167
+    },
+    {
+     "dial": {
+      "value": 6
+     },
+     "seconds": 1.336195930838585,
+     "recall": 0.9679
+    },
+    {
+     "dial": {
+      "value": 5
+     },
+     "seconds": 1.7132851257920265,
+     "recall": 0.9825
+    },
+    {
+     "dial": {
+      "value": 4
+     },
+     "seconds": 2.5275465473532677,
+     "recall": 0.992
+    },
+    {
+     "dial": {
+      "value": 3
+     },
+     "seconds": 4.423433981835842,
+     "recall": 0.9973
+    },
+    {
+     "dial": {
+      "value": 2
+     },
+     "seconds": 9.104998029768467,
+     "recall": 0.9993
+    }
+   ]
+  },
+  {
+   "system": "nmslib-hnsw",
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 16,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 443.37875048071146,
+   "load": 17.02978515625,
+   "tune": [
+    {
+     "dial": {
+      "value": 10
+     },
+     "seconds": 0.0437648668885231,
+     "recall": 0.7613
+    },
+    {
+     "dial": {
+      "value": 16
+     },
+     "seconds": 0.05523546040058136,
+     "recall": 0.8351
+    },
+    {
+     "dial": {
+      "value": 32
+     },
+     "seconds": 0.08358686417341232,
+     "recall": 0.9175
+    },
+    {
+     "dial": {
+      "value": 64
+     },
+     "seconds": 0.13085250556468964,
+     "recall": 0.958
+    },
+    {
+     "dial": {
+      "value": 128
+     },
+     "seconds": 0.21447338163852692,
+     "recall": 0.9832
+    },
+    {
+     "dial": {
+      "value": 256
+     },
+     "seconds": 0.36368105560541153,
+     "recall": 0.9925
+    },
+    {
+     "dial": {
+      "value": 512
+     },
+     "seconds": 0.6542914882302284,
+     "recall": 0.9967
+    }
+   ]
+  },
+  {
+   "system": "nmslib-hnsw",
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "load": 17.0,
+   "tune": [
+    {
+     "dial": {
+      "value": 10
+     },
+     "seconds": 0.06483977288007736,
+     "recall": 0.8914
+    },
+    {
+     "dial": {
+      "value": 16
+     },
+     "seconds": 0.08245610445737839,
+     "recall": 0.9262
+    },
+    {
+     "dial": {
+      "value": 32
+     },
+     "seconds": 0.12171513587236404,
+     "recall": 0.9675
+    },
+    {
+     "dial": {
+      "value": 64
+     },
+     "seconds": 0.193401999771595,
+     "recall": 0.9847
+    },
+    {
+     "dial": {
+      "value": 128
+     },
+     "seconds": 0.32939448207616806,
+     "recall": 0.9938
+    },
+    {
+     "dial": {
+      "value": 256
+     },
+     "seconds": 0.5705112293362617,
+     "recall": 0.9969
+    },
+    {
+     "dial": {
+      "value": 512
+     },
+     "seconds": 1.0359206274151802,
+     "recall": 0.9988
+    }
+   ]
+  }
+ ],
+ "test": [
+  {
+   "system": "nmslib-napp",
+   "target": 0.95,
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 4000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 388.26598247885704,
+   "dial": {
+    "value": 6
+   },
+   "recall": 0.9728,
+   "qps": 727.9394439585286,
+   "seconds": [
+    1.3737406432628632,
+    1.3661108911037445,
+    1.3764947801828384
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-napp",
+   "target": 0.98,
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 4000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 388.26598247885704,
+   "dial": {
+    "value": 5
+   },
+   "recall": 0.9852,
+   "qps": 567.3419758143458,
+   "seconds": [
+    1.7595321238040924,
+    1.7626053467392921,
+    1.7633614018559456
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-napp",
+   "target": 0.99,
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 4000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 388.26598247885704,
+   "dial": {
+    "value": 4
+   },
+   "recall": 0.9922,
+   "qps": 386.0575168073123,
+   "seconds": [
+    2.5970123559236526,
+    2.589101016521454,
+    2.5902876034379005
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-napp",
+   "target": 0.995,
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 4000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 388.26598247885704,
+   "dial": {
+    "value": 3
+   },
+   "recall": 0.9958,
+   "qps": 222.99843265435513,
+   "seconds": [
+    4.498762130737305,
+    4.484208859503269,
+    4.4843364506959915
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-napp",
+   "target": 0.998,
+   "build": {
+    "method": "napp",
+    "dial": "numPivotSearch",
+    "numPivot": 1000,
+    "numPivotIndex": 32
+   },
+   "build_seconds": 96.80028762668371,
+   "dial": {
+    "value": 5
+   },
+   "recall": 0.9986,
+   "qps": 111.91137865563358,
+   "seconds": [
+    8.93564186245203,
+    8.944070465862751,
+    8.932321332395077
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-hnsw",
+   "target": 0.95,
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "dial": {
+    "value": 32
+   },
+   "recall": 0.9659,
+   "qps": 8043.784531040682,
+   "seconds": [
+    0.12431959062814713,
+    0.2131892517209053,
+    0.12406189739704132
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-hnsw",
+   "target": 0.98,
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "dial": {
+    "value": 64
+   },
+   "recall": 0.9832,
+   "qps": 5140.114257842943,
+   "seconds": [
+    0.19489900767803192,
+    0.19421228021383286,
+    0.19454820454120636
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-hnsw",
+   "target": 0.99,
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "dial": {
+    "value": 128
+   },
+   "recall": 0.9945,
+   "qps": 3078.7185836131684,
+   "seconds": [
+    0.3248104602098465,
+    0.32153263688087463,
+    0.3252081051468849
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-hnsw",
+   "target": 0.995,
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "dial": {
+    "value": 256
+   },
+   "recall": 0.9966,
+   "qps": 1765.4836138985347,
+   "seconds": [
+    0.5664170384407043,
+    0.5664226859807968,
+    0.5660164877772331
+   ],
+   "dist_per_query": null
+  },
+  {
+   "system": "nmslib-hnsw",
+   "target": 0.998,
+   "build": {
+    "method": "hnsw",
+    "dial": "efSearch",
+    "M": 32,
+    "efConstruction": 200,
+    "post": 0
+   },
+   "build_seconds": 694.7381787151098,
+   "dial": {
+    "value": 512
+   },
+   "recall": 0.9987,
+   "qps": 971.2518480293226,
+   "seconds": [
+    1.0279991999268532,
+    1.0295990705490112,
+    1.0302336663007736
+   ],
+   "dist_per_query": null
+  }
+ ],
+ "load_at_end": [
+  17.0,
+  16.97900390625,
+  16.01953125
+ ]
+}
