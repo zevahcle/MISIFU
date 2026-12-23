@@ -1,0 +1,243 @@
+{
+ "script": "experiments/strings_growth.py",
+ "date": "2026-12-22 17:40",
+ "machine": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36",
+ "threads": 16,
+ "n": 1000000,
+ "system": "misi5",
+ "seed": 1,
+ "k_b": 32,
+ "load": [
+  16.125,
+  14.0078125,
+  8.20849609375
+ ],
+ "rss_data_gb": 0.2676048278808594,
+ "m": 50000,
+ "build_seconds": 91.85388617962599,
+ "peak_rss_gb": 0.8203392028808594,
+ "postings": {
+  "32": {
+   "mean": 44412.693,
+   "p50": 40691.5,
+   "p99": 100483.26,
+   "max": 109444,
+   "hub_factor": 2.168588525390625
+  },
+  "64": {
+   "mean": 87363.731,
+   "p50": 79424.0,
+   "p99": 181609.59999999998,
+   "max": 215130,
+   "hub_factor": 2.1329035888671877
+  }
+ },
+ "choose": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 500
+   },
+   "seconds": 0.38615698367357254,
+   "recall": 0.9625,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 1000
+   },
+   "seconds": 0.4074029177427292,
+   "recall": 0.9789,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 2000
+   },
+   "seconds": 0.44957710057497025,
+   "recall": 0.9889,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": 0.5864607840776443,
+   "recall": 0.9935,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 10000
+   },
+   "seconds": 0.8045327886939049,
+   "recall": 0.9958,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 20000
+   },
+   "seconds": 1.104030191898346,
+   "recall": 0.9976,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 50000
+   },
+   "seconds": 1.4249535575509071,
+   "recall": 0.9982,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 100000
+   },
+   "seconds": 1.432248942553997,
+   "recall": 0.9982,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 500
+   },
+   "seconds": 0.7029231712222099,
+   "recall": 0.9618,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 1000
+   },
+   "seconds": 0.7209949046373367,
+   "recall": 0.9817,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 2000
+   },
+   "seconds": 0.7582914009690285,
+   "recall": 0.9912,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 5000
+   },
+   "seconds": 0.8817691057920456,
+   "recall": 0.9962,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 10000
+   },
+   "seconds": 1.1111056357622147,
+   "recall": 0.9982,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 20000
+   },
+   "seconds": 1.5633856281638145,
+   "recall": 0.9993,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 50000
+   },
+   "seconds": 2.373659662902355,
+   "recall": 0.9996,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 100000
+   },
+   "seconds": 2.660026468336582,
+   "recall": 0.9998,
+   "dist_per_query": null
+  }
+ ],
+ "report": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 500
+   },
+   "seconds": [
+    0.3834799751639366,
+    0.3727559745311737,
+    0.3716370314359665
+   ],
+   "recall": 0.9682,
+   "dist_per_query": null,
+   "target": 0.95,
+   "qps": 2682.7202468256337
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 2000
+   },
+   "seconds": [
+    0.43287594616413116,
+    0.447282537817955,
+    0.4453561380505562
+   ],
+   "recall": 0.9888,
+   "dist_per_query": null,
+   "target": 0.98,
+   "qps": 2245.3939994568605
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": [
+    0.577345959842205,
+    0.5737373009324074,
+    0.5735911205410957
+   ],
+   "recall": 0.9945,
+   "dist_per_query": null,
+   "target": 0.99,
+   "qps": 1742.9579676532328
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 10000
+   },
+   "seconds": [
+    0.7868815138936043,
+    0.7821261361241341,
+    0.7562159970402718
+   ],
+   "recall": 0.9966,
+   "dist_per_query": null,
+   "target": 0.995,
+   "qps": 1278.5661465752198
+  }
+ ]
+}

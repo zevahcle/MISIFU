@@ -1,0 +1,243 @@
+{
+ "script": "experiments/strings_growth.py",
+ "date": "2026-12-22 19:34",
+ "machine": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36",
+ "threads": 16,
+ "n": 8160179,
+ "system": "misi10",
+ "seed": 2,
+ "k_b": 32,
+ "load": [
+  12.7548828125,
+  15.880859375,
+  16.408203125
+ ],
+ "rss_data_gb": 0.32837677001953125,
+ "m": 816017,
+ "build_seconds": 1204.982919164002,
+ "peak_rss_gb": 5.986663818359375,
+ "postings": {
+  "32": {
+   "mean": 22321.852,
+   "p50": 20307.5,
+   "p99": 50386.23,
+   "max": 77169,
+   "hub_factor": 2.1798659551611665
+  },
+  "64": {
+   "mean": 44418.22,
+   "p50": 41054.5,
+   "p99": 94139.84999999998,
+   "max": 128744,
+   "hub_factor": 2.1688560063667395
+  }
+ },
+ "choose": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 500
+   },
+   "seconds": 0.3931190222501755,
+   "recall": 0.9743,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 1000
+   },
+   "seconds": 0.3918302357196808,
+   "recall": 0.9811,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 2000
+   },
+   "seconds": 0.4620852917432785,
+   "recall": 0.9863,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": 0.5881562978029251,
+   "recall": 0.9901,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 10000
+   },
+   "seconds": 0.7973030582070351,
+   "recall": 0.9915,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 20000
+   },
+   "seconds": 0.9762180671095848,
+   "recall": 0.9922,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 50000
+   },
+   "seconds": 1.041123390197754,
+   "recall": 0.9922,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 100000
+   },
+   "seconds": 1.041740208864212,
+   "recall": 0.9922,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 500
+   },
+   "seconds": 0.6074966192245483,
+   "recall": 0.9798,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 1000
+   },
+   "seconds": 0.6361917331814766,
+   "recall": 0.9869,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 2000
+   },
+   "seconds": 0.6846950426697731,
+   "recall": 0.9912,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 5000
+   },
+   "seconds": 0.8770137205719948,
+   "recall": 0.9946,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 10000
+   },
+   "seconds": 1.101748913526535,
+   "recall": 0.9962,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 20000
+   },
+   "seconds": 1.5074297487735748,
+   "recall": 0.9967,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 50000
+   },
+   "seconds": 1.9127149432897568,
+   "recall": 0.9967,
+   "dist_per_query": null
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 100000
+   },
+   "seconds": 1.9457609429955482,
+   "recall": 0.9967,
+   "dist_per_query": null
+  }
+ ],
+ "report": [
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 1000
+   },
+   "seconds": [
+    0.37235478311777115,
+    0.3797098249197006,
+    0.3678981587290764
+   ],
+   "recall": 0.9801,
+   "dist_per_query": null,
+   "target": 0.95,
+   "qps": 2685.6107275617096
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 1000
+   },
+   "seconds": [
+    0.36442307382822037,
+    0.3662446066737175,
+    0.3709126263856888
+   ],
+   "recall": 0.9801,
+   "dist_per_query": null,
+   "target": 0.98,
+   "qps": 2730.415634190859
+  },
+  {
+   "dial": {
+    "k_s": 32,
+    "C": 5000
+   },
+   "seconds": [
+    0.5656920894980431,
+    0.5655837208032608,
+    0.5714782401919365
+   ],
+   "recall": 0.99,
+   "dist_per_query": null,
+   "target": 0.99,
+   "qps": 1767.7461264967174
+  },
+  {
+   "dial": {
+    "k_s": 64,
+    "C": 10000
+   },
+   "seconds": [
+    1.0923312976956367,
+    1.0934012457728386,
+    1.0953844338655472
+   ],
+   "recall": 0.9947,
+   "dist_per_query": null,
+   "target": 0.995,
+   "qps": 914.5773373371085
+  }
+ ]
+}
