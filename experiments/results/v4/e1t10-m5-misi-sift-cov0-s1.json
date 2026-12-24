@@ -1,0 +1,242 @@
+{
+ "run_id": "3e101a76-5a5d-4701-85fd-83d0e3f434d5",
+ "timestamp": "2026-12-23T19:42:47-0800",
+ "system": {
+  "name": "misi",
+  "commit": "98ee0ec",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "inner": "graft",
+  "scoring": "idf",
+  "coverage_iters": 0,
+  "delta": 0.15,
+  "direction": "spread",
+  "reps": 3,
+  "threads": 10,
+  "cooldown_s": 45.0,
+  "load_before": [
+   19.24,
+   10.52
+  ]
+ },
+ "seed": 1,
+ "results": {
+  "build_s": 12.9,
+  "cum_build_s": null,
+  "skew_cv": 0.84,
+  "rows": [
+   {
+    "k_s": 8,
+    "C": 500,
+    "qps": 12768.8,
+    "qps_min": 10103.2,
+    "qps_max": 13007.2,
+    "recall": 0.7292
+   },
+   {
+    "k_s": 8,
+    "C": 1000,
+    "qps": 10356.7,
+    "qps_min": 8163.1,
+    "qps_max": 11965.9,
+    "recall": 0.8313
+   },
+   {
+    "k_s": 8,
+    "C": 2000,
+    "qps": 7879.2,
+    "qps_min": 6581.0,
+    "qps_max": 8952.0,
+    "recall": 0.9068
+   },
+   {
+    "k_s": 8,
+    "C": 5000,
+    "qps": 4745.3,
+    "qps_min": 4044.7,
+    "qps_max": 5121.9,
+    "recall": 0.9629
+   },
+   {
+    "k_s": 8,
+    "C": 10000,
+    "qps": 2880.9,
+    "qps_min": 2529.8,
+    "qps_max": 3003.1,
+    "recall": 0.9813
+   },
+   {
+    "k_s": 8,
+    "C": 20000,
+    "qps": 1736.5,
+    "qps_min": 1502.9,
+    "qps_max": 1771.6,
+    "recall": 0.9907
+   },
+   {
+    "k_s": 16,
+    "C": 500,
+    "qps": 6702.0,
+    "qps_min": 6085.2,
+    "qps_max": 8485.0,
+    "recall": 0.8259
+   },
+   {
+    "k_s": 16,
+    "C": 1000,
+    "qps": 5970.0,
+    "qps_min": 5352.3,
+    "qps_max": 7134.0,
+    "recall": 0.9025
+   },
+   {
+    "k_s": 16,
+    "C": 2000,
+    "qps": 5164.1,
+    "qps_min": 4562.6,
+    "qps_max": 5939.1,
+    "recall": 0.9504
+   },
+   {
+    "k_s": 16,
+    "C": 5000,
+    "qps": 3446.2,
+    "qps_min": 3185.1,
+    "qps_max": 3930.3,
+    "recall": 0.983
+   },
+   {
+    "k_s": 16,
+    "C": 10000,
+    "qps": 2262.8,
+    "qps_min": 2088.2,
+    "qps_max": 2558.8,
+    "recall": 0.9925
+   },
+   {
+    "k_s": 16,
+    "C": 20000,
+    "qps": 1346.8,
+    "qps_min": 1288.4,
+    "qps_max": 1462.9,
+    "recall": 0.9966
+   },
+   {
+    "k_s": 32,
+    "C": 500,
+    "qps": 3782.1,
+    "qps_min": 3453.1,
+    "qps_max": 4584.5,
+    "recall": 0.8806
+   },
+   {
+    "k_s": 32,
+    "C": 1000,
+    "qps": 3601.9,
+    "qps_min": 3371.2,
+    "qps_max": 4287.8,
+    "recall": 0.9362
+   },
+   {
+    "k_s": 32,
+    "C": 2000,
+    "qps": 3171.3,
+    "qps_min": 2974.3,
+    "qps_max": 3816.3,
+    "recall": 0.9696
+   },
+   {
+    "k_s": 32,
+    "C": 5000,
+    "qps": 2412.4,
+    "qps_min": 2317.2,
+    "qps_max": 2783.2,
+    "recall": 0.9911
+   },
+   {
+    "k_s": 32,
+    "C": 10000,
+    "qps": 1698.9,
+    "qps_min": 1646.9,
+    "qps_max": 1964.5,
+    "recall": 0.9969
+   },
+   {
+    "k_s": 32,
+    "C": 20000,
+    "qps": 1063.2,
+    "qps_min": 1050.6,
+    "qps_max": 1270.9,
+    "recall": 0.9986
+   },
+   {
+    "k_s": 64,
+    "C": 500,
+    "qps": 2063.7,
+    "qps_min": 1988.8,
+    "qps_max": 2585.7,
+    "recall": 0.9057
+   },
+   {
+    "k_s": 64,
+    "C": 1000,
+    "qps": 1982.3,
+    "qps_min": 1978.2,
+    "qps_max": 2424.6,
+    "recall": 0.9521
+   },
+   {
+    "k_s": 64,
+    "C": 2000,
+    "qps": 1861.0,
+    "qps_min": 1833.3,
+    "qps_max": 2263.5,
+    "recall": 0.9792
+   },
+   {
+    "k_s": 64,
+    "C": 5000,
+    "qps": 1534.9,
+    "qps_min": 1522.4,
+    "qps_max": 1866.9,
+    "recall": 0.9941
+   },
+   {
+    "k_s": 64,
+    "C": 10000,
+    "qps": 1238.6,
+    "qps_min": 1216.3,
+    "qps_max": 1420.1,
+    "recall": 0.9978
+   },
+   {
+    "k_s": 64,
+    "C": 20000,
+    "qps": 853.4,
+    "qps_min": 824.5,
+    "qps_max": 981.3,
+    "recall": 0.9991
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

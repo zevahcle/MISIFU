@@ -1,0 +1,66 @@
+{
+ "run_id": "64bde4e0-3cc5-4e9f-a30c-630667d1c4f9",
+ "timestamp": "2026-12-24T04:47:17-0800",
+ "system": {
+  "name": "misi",
+  "commit": "98ee0ec",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosine"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "inner": "graft",
+  "scoring": "idf",
+  "coverage_iters": 0,
+  "delta": 0.15,
+  "direction": "spread",
+  "reps": 3,
+  "threads": 10,
+  "cooldown_s": 45.0,
+  "load_before": [
+   25.85,
+   17.04
+  ]
+ },
+ "seed": 3,
+ "results": {
+  "build_s": 80.7,
+  "cum_build_s": null,
+  "skew_cv": 1.463,
+  "rows": [
+   {
+    "k_s": 128,
+    "C": 50000,
+    "qps": 247.1,
+    "qps_min": 238.2,
+    "qps_max": 266.8,
+    "recall": 0.968
+   },
+   {
+    "k_s": 256,
+    "C": 50000,
+    "qps": 187.3,
+    "qps_min": 184.1,
+    "qps_max": 199.8,
+    "recall": 0.9797
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

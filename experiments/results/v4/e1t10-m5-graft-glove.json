@@ -1,0 +1,84 @@
+{
+ "run_id": "07f62a1e-0066-43ce-8c5b-346a1eeeb3e7",
+ "timestamp": "2026-12-24T04:57:02-0800",
+ "system": {
+  "name": "graft",
+  "commit": "98ee0ec",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosine"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "defaults": true,
+  "reps": 3,
+  "threads": 10,
+  "cooldown_s": 45.0,
+  "load_before": [
+   17.42,
+   16.95
+  ]
+ },
+ "seed": 42,
+ "results": {
+  "build_s": 459.6,
+  "rows": [
+   {
+    "ef": 20,
+    "recall": 0.6476,
+    "qps": 44602.9,
+    "qps_min": 36652.3,
+    "qps_max": 44812.2
+   },
+   {
+    "ef": 50,
+    "recall": 0.7693,
+    "qps": 23472.9,
+    "qps_min": 23417.5,
+    "qps_max": 23477.2
+   },
+   {
+    "ef": 100,
+    "recall": 0.8361,
+    "qps": 13466.0,
+    "qps_min": 13400.8,
+    "qps_max": 13476.2
+   },
+   {
+    "ef": 200,
+    "recall": 0.8885,
+    "qps": 6644.3,
+    "qps_min": 6368.9,
+    "qps_max": 7176.1
+   },
+   {
+    "ef": 400,
+    "recall": 0.9281,
+    "qps": 3402.3,
+    "qps_min": 3395.5,
+    "qps_max": 3427.6
+   },
+   {
+    "ef": 800,
+    "recall": 0.9585,
+    "qps": 1794.8,
+    "qps_min": 1785.3,
+    "qps_max": 1801.7
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

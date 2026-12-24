@@ -1,0 +1,150 @@
+{
+ "run_id": "31ee77f5-1dff-413e-818b-f843be3b926c",
+ "timestamp": "2026-12-24T01:23:24-0800",
+ "system": {
+  "name": "hnswlib",
+  "version": "0.8.0",
+  "commit": "98ee0ec",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosine"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+ },
+ "config": {
+  "M": 32,
+  "ef_construction": 200,
+  "reps": 3,
+  "threads": 10,
+  "cooldown_s": 45.0,
+  "load_before": [
+   23.33,
+   18.22
+  ],
+  "saturation_rule": "dR<5e-4"
+ },
+ "seed": 100,
+ "results": {
+  "build_s": 309.8,
+  "rows": [
+   {
+    "ef": 10,
+    "recall": 0.5081,
+    "qps": 43112.1,
+    "qps_min": 33045.5,
+    "qps_max": 43221.6
+   },
+   {
+    "ef": 16,
+    "recall": 0.5877,
+    "qps": 31448.0,
+    "qps_min": 31392.9,
+    "qps_max": 31795.3
+   },
+   {
+    "ef": 25,
+    "recall": 0.6562,
+    "qps": 23863.7,
+    "qps_min": 23672.5,
+    "qps_max": 23922.6
+   },
+   {
+    "ef": 38,
+    "recall": 0.7135,
+    "qps": 18850.1,
+    "qps_min": 18129.6,
+    "qps_max": 18912.1
+   },
+   {
+    "ef": 58,
+    "recall": 0.7629,
+    "qps": 12068.8,
+    "qps_min": 10736.0,
+    "qps_max": 13194.9
+   },
+   {
+    "ef": 88,
+    "recall": 0.8039,
+    "qps": 9043.7,
+    "qps_min": 8841.2,
+    "qps_max": 9046.9
+   },
+   {
+    "ef": 133,
+    "recall": 0.8399,
+    "qps": 6464.8,
+    "qps_min": 5955.3,
+    "qps_max": 6535.8
+   },
+   {
+    "ef": 200,
+    "recall": 0.8697,
+    "qps": 4547.5,
+    "qps_min": 4483.6,
+    "qps_max": 4750.2
+   },
+   {
+    "ef": 301,
+    "recall": 0.8952,
+    "qps": 3086.7,
+    "qps_min": 2950.3,
+    "qps_max": 3183.5
+   },
+   {
+    "ef": 452,
+    "recall": 0.9173,
+    "qps": 2136.6,
+    "qps_min": 2126.4,
+    "qps_max": 2187.3
+   },
+   {
+    "ef": 679,
+    "recall": 0.9365,
+    "qps": 1535.4,
+    "qps_min": 1516.7,
+    "qps_max": 1744.6
+   },
+   {
+    "ef": 1019,
+    "recall": 0.9533,
+    "qps": 1197.1,
+    "qps_min": 1186.9,
+    "qps_max": 1202.0
+   },
+   {
+    "ef": 1529,
+    "recall": 0.9672,
+    "qps": 787.0,
+    "qps_min": 759.9,
+    "qps_max": 818.1
+   },
+   {
+    "ef": 2294,
+    "recall": 0.978,
+    "qps": 498.5,
+    "qps_min": 495.4,
+    "qps_max": 514.3
+   },
+   {
+    "ef": 3442,
+    "recall": 0.9868,
+    "qps": 348.0,
+    "qps_min": 347.8,
+    "qps_max": 350.8
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}
