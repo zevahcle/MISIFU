@@ -1,0 +1,122 @@
+{
+ "run_id": "651059d3-fe2f-4f42-86b7-325e71223ec8",
+ "timestamp": "2026-12-24T00:31:07-0800",
+ "system": {
+  "name": "hnswlib",
+  "version": "0.8.0",
+  "commit": "unknown",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "x86_64",
+  "platform": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36"
+ },
+ "config": {
+  "M": 16,
+  "ef_construction": 200,
+  "reps": 3,
+  "threads": 16,
+  "cooldown_s": 5.0,
+  "load_before": [
+   14.82,
+   15.25
+  ],
+  "saturation_rule": "dR<5e-4"
+ },
+ "seed": 100,
+ "results": {
+  "build_s": 82.6,
+  "rows": [
+   {
+    "ef": 10,
+    "recall": 0.7086,
+    "qps": 110887.3,
+    "qps_min": 107001.7,
+    "qps_max": 110898.8
+   },
+   {
+    "ef": 16,
+    "recall": 0.8015,
+    "qps": 83034.3,
+    "qps_min": 82988.1,
+    "qps_max": 83082.0
+   },
+   {
+    "ef": 25,
+    "recall": 0.8701,
+    "qps": 61467.8,
+    "qps_min": 61387.4,
+    "qps_max": 61494.5
+   },
+   {
+    "ef": 38,
+    "recall": 0.9212,
+    "qps": 45049.8,
+    "qps_min": 45038.0,
+    "qps_max": 45076.7
+   },
+   {
+    "ef": 58,
+    "recall": 0.9568,
+    "qps": 32278.2,
+    "qps_min": 32251.5,
+    "qps_max": 32411.0
+   },
+   {
+    "ef": 88,
+    "recall": 0.9784,
+    "qps": 22764.8,
+    "qps_min": 22759.5,
+    "qps_max": 22807.1
+   },
+   {
+    "ef": 133,
+    "recall": 0.9897,
+    "qps": 16095.7,
+    "qps_min": 16063.6,
+    "qps_max": 16126.7
+   },
+   {
+    "ef": 200,
+    "recall": 0.9955,
+    "qps": 11258.2,
+    "qps_min": 11253.6,
+    "qps_max": 11275.0
+   },
+   {
+    "ef": 301,
+    "recall": 0.9982,
+    "qps": 7874.5,
+    "qps_min": 7854.4,
+    "qps_max": 7886.5
+   },
+   {
+    "ef": 452,
+    "recall": 0.9989,
+    "qps": 5515.6,
+    "qps_min": 5501.0,
+    "qps_max": 5528.3
+   },
+   {
+    "ef": 679,
+    "recall": 0.9993,
+    "qps": 3860.4,
+    "qps_min": 3847.2,
+    "qps_max": 3861.7
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

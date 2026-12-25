@@ -139,7 +139,8 @@ def run_misi(X, Q, gt, ds, args):
             # spread re-sampling: retire hubs, promote members of idle lists
             m = len(idx.sample_idx)
             r = int(args.delta * m)
-            order = np.argsort(ll)
+            # stable: numpy's default breaks ties differently per processor
+            order = np.argsort(ll, kind="stable")
             idle, hubs = order[-r:], order[:r]
             keep = np.delete(np.asarray(idx.sample_idx), idle)
             chosen, new = set(keep.tolist()), []

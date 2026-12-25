@@ -1,0 +1,121 @@
+{
+ "run_id": "d5615bdd-c4a6-424d-8493-b499eec0ee4d",
+ "timestamp": "2026-12-24T20:31:27-0800",
+ "system": {
+  "name": "napp",
+  "version": "nmslib-2.1.2",
+  "commit": "unknown",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosinesimil"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "x86_64",
+  "platform": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36"
+ },
+ "config": {
+  "numPivot": 32000,
+  "numPivotIndex": 64,
+  "reps": 3,
+  "threads": 16,
+  "cooldown_s": 5.0,
+  "load_before": [
+   14.61,
+   2.84
+  ]
+ },
+ "seed": 0,
+ "results": {
+  "build_s": 3781.5,
+  "rows": [
+   {
+    "numPivotSearch": 64,
+    "recall": 0.0,
+    "qps": 413.7,
+    "qps_min": 413.7,
+    "qps_max": 414.0
+   },
+   {
+    "numPivotSearch": 48,
+    "recall": 0.0157,
+    "qps": 413.7,
+    "qps_min": 413.6,
+    "qps_max": 413.9
+   },
+   {
+    "numPivotSearch": 32,
+    "recall": 0.1234,
+    "qps": 414.3,
+    "qps_min": 414.0,
+    "qps_max": 414.4
+   },
+   {
+    "numPivotSearch": 24,
+    "recall": 0.234,
+    "qps": 415.9,
+    "qps_min": 415.5,
+    "qps_max": 416.5
+   },
+   {
+    "numPivotSearch": 16,
+    "recall": 0.4068,
+    "qps": 428.2,
+    "qps_min": 427.0,
+    "qps_max": 428.2
+   },
+   {
+    "numPivotSearch": 12,
+    "recall": 0.5271,
+    "qps": 415.3,
+    "qps_min": 415.1,
+    "qps_max": 415.8
+   },
+   {
+    "numPivotSearch": 8,
+    "recall": 0.6782,
+    "qps": 376.2,
+    "qps_min": 375.9,
+    "qps_max": 376.4
+   },
+   {
+    "numPivotSearch": 6,
+    "recall": 0.768,
+    "qps": 335.2,
+    "qps_min": 334.8,
+    "qps_max": 335.3
+   },
+   {
+    "numPivotSearch": 4,
+    "recall": 0.8646,
+    "qps": 264.5,
+    "qps_min": 264.4,
+    "qps_max": 264.6
+   },
+   {
+    "numPivotSearch": 3,
+    "recall": 0.9134,
+    "qps": 213.6,
+    "qps_min": 213.6,
+    "qps_max": 213.9
+   },
+   {
+    "numPivotSearch": 2,
+    "recall": 0.956,
+    "qps": 150.6,
+    "qps_min": 150.6,
+    "qps_max": 150.6
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

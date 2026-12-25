@@ -1,0 +1,107 @@
+{
+ "run_id": "a713dace-b14d-444b-91b6-d3d7a48f9816",
+ "timestamp": "2026-12-24T13:18:16-0800",
+ "system": {
+  "name": "napp",
+  "version": "nmslib-2.1.2",
+  "commit": "unknown",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "x86_64",
+  "platform": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36"
+ },
+ "config": {
+  "numPivot": 2000,
+  "numPivotIndex": 32,
+  "reps": 3,
+  "threads": 16,
+  "cooldown_s": 5.0,
+  "load_before": [
+   14.9,
+   14.25
+  ]
+ },
+ "seed": 0,
+ "results": {
+  "build_s": 38.8,
+  "rows": [
+   {
+    "numPivotSearch": 32,
+    "recall": 0.0015,
+    "qps": 1972.6,
+    "qps_min": 1965.7,
+    "qps_max": 1974.1
+   },
+   {
+    "numPivotSearch": 24,
+    "recall": 0.1979,
+    "qps": 1938.4,
+    "qps_min": 1934.1,
+    "qps_max": 1940.8
+   },
+   {
+    "numPivotSearch": 16,
+    "recall": 0.7683,
+    "qps": 1604.0,
+    "qps_min": 1600.1,
+    "qps_max": 1604.3
+   },
+   {
+    "numPivotSearch": 12,
+    "recall": 0.9467,
+    "qps": 1158.5,
+    "qps_min": 1158.1,
+    "qps_max": 1159.5
+   },
+   {
+    "numPivotSearch": 8,
+    "recall": 0.9939,
+    "qps": 656.2,
+    "qps_min": 654.7,
+    "qps_max": 657.1
+   },
+   {
+    "numPivotSearch": 6,
+    "recall": 0.9982,
+    "qps": 454.4,
+    "qps_min": 454.2,
+    "qps_max": 455.6
+   },
+   {
+    "numPivotSearch": 4,
+    "recall": 0.9992,
+    "qps": 306.9,
+    "qps_min": 306.6,
+    "qps_max": 307.0
+   },
+   {
+    "numPivotSearch": 3,
+    "recall": 0.9993,
+    "qps": 251.0,
+    "qps_min": 249.5,
+    "qps_max": 252.5
+   },
+   {
+    "numPivotSearch": 2,
+    "recall": 0.9993,
+    "qps": 202.9,
+    "qps_min": 202.3,
+    "qps_max": 202.9
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}
