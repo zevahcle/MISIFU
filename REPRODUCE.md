@@ -17,7 +17,7 @@ so they can be rebuilt without repeating any run. The first four scripts write t
 
     git clone https://github.com/zevahcle/MISIFU && cd MISIFU && git checkout is-revision-1
     python3 -m venv .venv && . .venv/bin/activate
-    pip install numpy h5py scipy matplotlib hnswlib==0.8.0
+    pip install numpy h5py scipy matplotlib pytest hnswlib==0.8.0
     pip install git+https://github.com/zevahcle/graft-ann@b9089b1
     pip install -e . && python -m pytest tests
 
