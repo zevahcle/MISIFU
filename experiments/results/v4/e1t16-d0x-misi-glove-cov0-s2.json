@@ -1,0 +1,66 @@
+{
+ "run_id": "3579a8b9-295d-4f62-aab6-32646335f958",
+ "timestamp": "2026-12-25T00:17:39-0800",
+ "system": {
+  "name": "misi",
+  "commit": "unknown",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "glove",
+  "n": 1183514,
+  "d": 200,
+  "metric": "cosine"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "x86_64",
+  "platform": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36"
+ },
+ "config": {
+  "alpha": 0.02,
+  "k_b": 64,
+  "inner": "graft",
+  "scoring": "idf",
+  "coverage_iters": 0,
+  "delta": 0.15,
+  "direction": "spread",
+  "reps": 3,
+  "threads": 16,
+  "cooldown_s": 5.0,
+  "load_before": [
+   15.11,
+   14.43
+  ]
+ },
+ "seed": 2,
+ "results": {
+  "build_s": 129.5,
+  "cum_build_s": null,
+  "skew_cv": 1.601,
+  "rows": [
+   {
+    "k_s": 128,
+    "C": 50000,
+    "qps": 89.7,
+    "qps_min": 89.4,
+    "qps_max": 89.9,
+    "recall": 0.9667
+   },
+   {
+    "k_s": 256,
+    "C": 50000,
+    "qps": 66.2,
+    "qps_min": 66.2,
+    "qps_max": 66.4,
+    "recall": 0.9778
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

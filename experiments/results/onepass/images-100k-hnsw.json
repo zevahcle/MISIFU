@@ -1,0 +1,106 @@
+{
+ "script": "experiments/onepass/images_onepass.py",
+ "args": {
+  "system": "hnsw",
+  "out": "experiments/results/onepass/images-100k-hnsw.json",
+  "n": 100000,
+  "ne": 500,
+  "threads": 10,
+  "data_seed": 1,
+  "seed": 1,
+  "configs": "[[8,40,[12,48]],[12,40,[12,32,64]]]"
+ },
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "load": [
+  39.1728515625,
+  37.60693359375,
+  33.2626953125
+ ],
+ "rows": [
+  {
+   "system": "hnsw",
+   "M": 8,
+   "efc": 40,
+   "ef": 12,
+   "total_dist": 535.99315,
+   "dist": {
+    "build": 440.07976,
+    "search": 95.91339
+   },
+   "seconds": {
+    "build": 606.893109000288,
+    "search": 119.1010247496888
+   },
+   "total_s": 725.9941337499768,
+   "recall": 0.9612
+  },
+  {
+   "system": "hnsw",
+   "M": 8,
+   "efc": 40,
+   "ef": 48,
+   "total_dist": 733.8586,
+   "dist": {
+    "build": 440.07976,
+    "search": 293.77884
+   },
+   "seconds": {
+    "build": 606.893109000288,
+    "search": 376.9760201247409
+   },
+   "total_s": 983.8691291250288,
+   "recall": 0.9948
+  },
+  {
+   "system": "hnsw",
+   "M": 12,
+   "efc": 40,
+   "ef": 12,
+   "total_dist": 593.64874,
+   "dist": {
+    "build": 477.31115,
+    "search": 116.33759
+   },
+   "seconds": {
+    "build": 650.547137292102,
+    "search": 148.79724337533116
+   },
+   "total_s": 799.3443806674331,
+   "recall": 0.9753999999999999
+  },
+  {
+   "system": "hnsw",
+   "M": 12,
+   "efc": 40,
+   "ef": 32,
+   "total_dist": 731.3353999999999,
+   "dist": {
+    "build": 477.31115,
+    "search": 254.02425
+   },
+   "seconds": {
+    "build": 650.547137292102,
+    "search": 341.37727383337915
+   },
+   "total_s": 991.9244111254811,
+   "recall": 0.9945999999999999
+  },
+  {
+   "system": "hnsw",
+   "M": 12,
+   "efc": 40,
+   "ef": 64,
+   "total_dist": 910.58232,
+   "dist": {
+    "build": 477.31115,
+    "search": 433.27117
+   },
+   "seconds": {
+    "build": 650.547137292102,
+    "search": 605.6028302917257
+   },
+   "total_s": 1256.1499675838277,
+   "recall": 0.9976
+  }
+ ]
+}

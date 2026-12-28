@@ -1,0 +1,80 @@
+{
+ "script": "experiments/inner_stages.py",
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "threads": 10,
+ "seed": 1,
+ "unit": "thread-microseconds per query",
+ "load": [
+  16.80078125,
+  10.98828125,
+  5.7998046875
+ ],
+ "rows": [
+  {
+   "inner": "graft",
+   "build_s": 13.6,
+   "k_s": 16,
+   "C": 5000,
+   "inner_us": 49,
+   "merge_us": 1501,
+   "verify_us": 912,
+   "inner_share": 0.0197,
+   "recall": 0.983
+  },
+  {
+   "inner": "graft",
+   "build_s": 13.6,
+   "k_s": 32,
+   "C": 5000,
+   "inner_us": 80,
+   "merge_us": 2278,
+   "verify_us": 894,
+   "inner_share": 0.0245,
+   "recall": 0.9911
+  },
+  {
+   "inner": "graft",
+   "build_s": 13.6,
+   "k_s": 64,
+   "C": 20000,
+   "inner_us": 118,
+   "merge_us": 5530,
+   "verify_us": 3619,
+   "inner_share": 0.0128,
+   "recall": 0.9991
+  },
+  {
+   "inner": "brute",
+   "build_s": 109.3,
+   "k_s": 16,
+   "C": 5000,
+   "inner_us": 1070,
+   "merge_us": 1566,
+   "verify_us": 968,
+   "inner_share": 0.2968,
+   "recall": 0.9834
+  },
+  {
+   "inner": "brute",
+   "build_s": 109.3,
+   "k_s": 32,
+   "C": 5000,
+   "inner_us": 1108,
+   "merge_us": 2541,
+   "verify_us": 927,
+   "inner_share": 0.2422,
+   "recall": 0.9911
+  },
+  {
+   "inner": "brute",
+   "build_s": 109.3,
+   "k_s": 64,
+   "C": 20000,
+   "inner_us": 1124,
+   "merge_us": 5799,
+   "verify_us": 3648,
+   "inner_share": 0.1063,
+   "recall": 0.9991
+  }
+ ]
+}

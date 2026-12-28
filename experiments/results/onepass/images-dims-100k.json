@@ -1,0 +1,19 @@
+{
+ "script": "experiments/onepass/images_dims.py",
+ "args": {
+  "out": "experiments/results/onepass/images-dims-100k.json",
+  "n": 100000,
+  "nl": 200,
+  "threads": 4
+ },
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "dimensions": {
+  "lid_median": 14.251773834228516,
+  "lid_p90": 19.578065872192383,
+  "participation": 8.457986060768938,
+  "dims90": 57,
+  "dims99": 769,
+  "negative_share": 0.06869217330287236,
+  "nn10_over_random": 0.1315518170595169
+ }
+}

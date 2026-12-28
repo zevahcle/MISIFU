@@ -1,0 +1,58 @@
+{
+ "script": "experiments/inner_stages.py",
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "threads": 10,
+ "seed": 1,
+ "unit": "thread-microseconds per query",
+ "load": [
+  22.2734375,
+  26.55029296875,
+  18.79833984375
+ ],
+ "rows": [
+  {
+   "inner": "graft",
+   "build_s": 80.3,
+   "k_s": 64,
+   "C": 20000,
+   "inner_us": 649,
+   "merge_us": 12373,
+   "verify_us": 5360,
+   "inner_share": 0.0353,
+   "recall": 0.9169
+  },
+  {
+   "inner": "graft",
+   "build_s": 80.3,
+   "k_s": 64,
+   "C": 50000,
+   "inner_us": 647,
+   "merge_us": 17032,
+   "verify_us": 13493,
+   "inner_share": 0.0208,
+   "recall": 0.9519
+  },
+  {
+   "inner": "brute",
+   "build_s": 298.6,
+   "k_s": 64,
+   "C": 20000,
+   "inner_us": 2468,
+   "merge_us": 12131,
+   "verify_us": 5381,
+   "inner_share": 0.1235,
+   "recall": 0.9174
+  },
+  {
+   "inner": "brute",
+   "build_s": 298.6,
+   "k_s": 64,
+   "C": 50000,
+   "inner_us": 2532,
+   "merge_us": 17151,
+   "verify_us": 13497,
+   "inner_share": 0.0763,
+   "recall": 0.9521
+  }
+ ]
+}

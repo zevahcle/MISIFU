@@ -1,0 +1,67 @@
+{
+ "script": "experiments/signature/global_pivots.py",
+ "args": {
+  "data": "gist-l2",
+  "out": "experiments/results/signature/global-pivots-gist-l2-b.json",
+  "n": 1000000,
+  "nq": 1000,
+  "use": 400,
+  "P": "[1024]",
+  "seed": 1,
+  "threads": 10
+ },
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "dimensions": {
+  "lid_median": 47.8937873840332,
+  "lid_p90": 66.55741882324219,
+  "participation": 18.281662723257938,
+  "dims90": 155,
+  "dims99": 493,
+  "negative_share": 3.312658820226473e-07,
+  "nn10_over_random": 0.3568991422653198
+ },
+ "rows": [
+  {
+   "target": 0.9,
+   "P": 1024,
+   "lam": 0.0001,
+   "dims": 932,
+   "residual_over_nn10": 0.0008775078458711505,
+   "C": 10,
+   "distances": 1034,
+   "recall": 0.9935
+  },
+  {
+   "target": 0.95,
+   "P": 1024,
+   "lam": 0.0001,
+   "dims": 932,
+   "residual_over_nn10": 0.0008775078458711505,
+   "C": 10,
+   "distances": 1034,
+   "recall": 0.9935
+  },
+  {
+   "target": 0.99,
+   "P": 1024,
+   "lam": 0.0001,
+   "dims": 932,
+   "residual_over_nn10": 0.0008775078458711505,
+   "C": 10,
+   "distances": 1034,
+   "recall": 0.9935
+  }
+ ],
+ "residual_over_nn10": {
+  "1024/0.0001": 0.0008775078458711505,
+  "1024/0.01": 0.017367511987686157,
+  "1024/0.1": 0.061362117528915405
+ },
+ "need99": {
+  "1024": {
+   "0.0001": 10,
+   "0.01": 11,
+   "0.1": 15
+  }
+ }
+}

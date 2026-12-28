@@ -1,0 +1,16 @@
+{
+ "script": "experiments/bounds_exact.py",
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "candidates": 5000000,
+ "percent_discarded": {
+  "exact": 2.56128,
+  "u8": 2.47366,
+  "mean_relative_slack_exact": 0.7529671533405781
+ },
+ "macros": {
+  "ks": "64",
+  "C": "5{,}000",
+  "exact": "2.6",
+  "u8": "2.5"
+ }
+}

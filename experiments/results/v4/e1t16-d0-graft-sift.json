@@ -1,0 +1,84 @@
+{
+ "run_id": "65b36f37-b17d-4bf4-a5d0-83dfb5069a96",
+ "timestamp": "2026-12-24T23:28:45-0800",
+ "system": {
+  "name": "graft",
+  "commit": "unknown",
+  "dirty": true
+ },
+ "dataset": {
+  "name": "sift",
+  "n": 1000000,
+  "d": 128,
+  "metric": "l2"
+ },
+ "queries": {
+  "count": 10000,
+  "source": "hdf5-test",
+  "gt": "hdf5"
+ },
+ "hardware": {
+  "machine": "x86_64",
+  "platform": "Linux-6.8.12-15-pve-x86_64-with-glibc2.36"
+ },
+ "config": {
+  "defaults": true,
+  "reps": 3,
+  "threads": 16,
+  "cooldown_s": 5.0,
+  "load_before": [
+   2.06,
+   15.62
+  ]
+ },
+ "seed": 42,
+ "results": {
+  "build_s": 297.1,
+  "rows": [
+   {
+    "ef": 20,
+    "recall": 0.8692,
+    "qps": 45933.4,
+    "qps_min": 43796.5,
+    "qps_max": 45980.5
+   },
+   {
+    "ef": 50,
+    "recall": 0.966,
+    "qps": 24908.7,
+    "qps_min": 24896.8,
+    "qps_max": 24917.2
+   },
+   {
+    "ef": 100,
+    "recall": 0.9916,
+    "qps": 14567.9,
+    "qps_min": 14512.2,
+    "qps_max": 14578.9
+   },
+   {
+    "ef": 200,
+    "recall": 0.9979,
+    "qps": 8177.7,
+    "qps_min": 8158.7,
+    "qps_max": 8184.8
+   },
+   {
+    "ef": 400,
+    "recall": 0.9992,
+    "qps": 4524.7,
+    "qps_min": 4516.9,
+    "qps_max": 4527.7
+   },
+   {
+    "ef": 800,
+    "recall": 0.9993,
+    "qps": 2462.1,
+    "qps_min": 2458.7,
+    "qps_max": 2468.7
+   }
+  ]
+ },
+ "macros": {},
+ "notes": ""
+}

@@ -1,0 +1,48 @@
+{
+ "script": "experiments/review_peak.py",
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "rows": [
+  {
+   "data": "sift",
+   "spec": "misi",
+   "peak_bytes": 1657126912,
+   "baseline_bytes": 546766848,
+   "vectors_bytes": 512000000
+  },
+  {
+   "data": "sift",
+   "spec": "hnswlib",
+   "peak_bytes": 816611328,
+   "baseline_bytes": 546603008,
+   "vectors_bytes": 512000000
+  },
+  {
+   "data": "sift",
+   "spec": "graft",
+   "peak_bytes": 1755906048,
+   "baseline_bytes": 546750464,
+   "vectors_bytes": 512000000
+  },
+  {
+   "data": "glove",
+   "spec": "misi",
+   "peak_bytes": 2363555840,
+   "baseline_bytes": 981450752,
+   "vectors_bytes": 946811200
+  },
+  {
+   "data": "glove",
+   "spec": "hnswlib",
+   "peak_bytes": 1452900352,
+   "baseline_bytes": 981450752,
+   "vectors_bytes": 946811200
+  },
+  {
+   "data": "glove",
+   "spec": "graft",
+   "peak_bytes": 2966536192,
+   "baseline_bytes": 981467136,
+   "vectors_bytes": 946811200
+  }
+ ]
+}

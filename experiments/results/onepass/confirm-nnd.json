@@ -1,0 +1,63 @@
+{
+ "script": "experiments/onepass/onepass.py",
+ "args": {
+  "system": "nnd",
+  "out": "experiments/results/onepass/confirm-nnd.json",
+  "n": 1000000,
+  "data_seed": 11,
+  "file": "data/geonames/ascii.txt",
+  "threads": 10,
+  "configs": "[[15,1.0,0.001,null],[20,1.0,0.001,null],[30,1.0,0.001,null]]",
+  "pause": 0
+ },
+ "machine": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "load": [
+  43.94677734375,
+  44.61962890625,
+  53.9091796875
+ ],
+ "rows": [
+  {
+   "system": "nnd",
+   "K": 15,
+   "rho": 1.0,
+   "delta": 0.001,
+   "iters": 14,
+   "build_dist": 1720.049087,
+   "build_s": 20.162746916525066,
+   "self_dist": 0.0,
+   "self_s": 0.0,
+   "recall": 0.9273999999999999,
+   "total_dist": 1720.049087,
+   "total_s": 20.162746916525066
+  },
+  {
+   "system": "nnd",
+   "K": 20,
+   "rho": 1.0,
+   "delta": 0.001,
+   "iters": 11,
+   "build_dist": 2789.855729,
+   "build_s": 26.66909991763532,
+   "self_dist": 0.0,
+   "self_s": 0.0,
+   "recall": 0.9695,
+   "total_dist": 2789.855729,
+   "total_s": 26.66909991763532
+  },
+  {
+   "system": "nnd",
+   "K": 30,
+   "rho": 1.0,
+   "delta": 0.001,
+   "iters": 9,
+   "build_dist": 5540.997664,
+   "build_s": 45.744581709615886,
+   "self_dist": 0.0,
+   "self_s": 0.0,
+   "recall": 0.9896499999999999,
+   "total_dist": 5540.997664,
+   "total_s": 45.744581709615886
+  }
+ ]
+}
