@@ -14,9 +14,10 @@ import numpy as np
 from . import _misifu
 from .inner import BruteInner, GraftInner, resolve_inner
 from .strings import Strings, as_store
+from .coverage import CoverageIndex
 from .wide import wide_query
 
-__all__ = ["MISIFU", "BruteInner", "GraftInner", "Strings", "recall",
+__all__ = ["MISIFU", "CoverageIndex", "BruteInner", "GraftInner", "Strings", "recall",
            "wide_query"]
 
 

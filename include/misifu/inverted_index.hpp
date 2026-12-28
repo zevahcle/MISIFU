@@ -1193,6 +1193,8 @@ class InvertedIndex {
     map_base_ = base; map_len_ = size_t(st.st_size);
   }
 
+  const uint64_t* offsets_data() const { return offsets_.data(); }
+  const uint32_t* ids_data() const { return idsp(); }
   uint64_t db_size() const { return n_; }
   uint32_t vocab_size() const { return m_; }
   uint32_t k_build() const { return k_b_; }

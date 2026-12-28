@@ -9,7 +9,7 @@ ext = Pybind11Extension(
     include_dirs=["include"],
     depends=["include/misifu/batch.hpp", "include/misifu/brute.hpp", "include/misifu/parallel.hpp",
              "include/misifu/inverted_index.hpp", "include/misifu/strings.hpp",
-             "include/misifu/levenshtein.hpp"],   # header edits must trigger a rebuild
+             "include/misifu/levenshtein.hpp", "include/misifu/rescore.hpp"],   # header edits must trigger a rebuild
     cxx_std=17,
     # x86: the SQ8/SQ4 stream kernels have AVX2 paths (NEON is baseline on
     # arm64); the build targets the build machine, as hnswlib's does.

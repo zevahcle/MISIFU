@@ -7,6 +7,7 @@
 #include "misifu/strings.hpp"
 #include "misifu/brute.hpp"
 #include "misifu/inverted_index.hpp"
+#include "misifu/rescore.hpp"
 
 namespace py = pybind11;
 using misifu::InvertedIndex;
@@ -946,4 +947,45 @@ PYBIND11_MODULE(_misifu, mod) {
       "records collapse to the R best distinct objects before the exact "
       "refine; heap_factor = b reproduces the per-query kernel exactly. "
       "Returns (ids, dist, records screened).");
+
+  // ---- coverage lists + rescoring (rescore.hpp) ----
+  const auto hsp = [](auto X, uint64_t n_all, auto S, uint64_t m, uint64_t first, arr<uint32_t> ids, unsigned T) {
+    if (ids.ndim() != 2) throw std::invalid_argument("ids must be n x K");
+    const uint64_t n = ids.shape(0), K = ids.shape(1);
+    if (K > 65535 || first + n > n_all) throw std::invalid_argument("K too large or rows out of range");
+    for (uint64_t i = 0; i < n * K; ++i) if (ids.data()[i] >= m) throw std::invalid_argument("sample position out of range");
+    auto out = py::array_t<uint32_t>({n, K}); auto deg = py::array_t<uint16_t>(n);
+    auto* op = out.mutable_data(); auto* gp = deg.mutable_data();
+    std::fill(op, op + n * K, 0u);
+    { py::gil_scoped_release rel; misifu::hsp_select(X, first, S, ids.data(), n, uint32_t(K), op, gp, T); }
+    return py::make_tuple(out, deg);
+  };
+  mod.def("hsp_select", [hsp](arr<float> X, arr<float> S, uint64_t first, arr<uint32_t> ids, unsigned T) {
+    if (S.ndim() != 2 || X.ndim() != 2 || X.shape(1) != S.shape(1)) throw std::invalid_argument("X and S must be 2-d with equal dim");
+    return hsp(misifu::VecSet{X.data(), uint32_t(X.shape(1))}, X.shape(0), misifu::VecSet{S.data(), uint32_t(S.shape(1))}, S.shape(0), first, ids, T);
+  }, py::arg("X"), py::arg("S"), py::arg("first"), py::arg("ids"), py::arg("n_threads") = 0,
+     "HSP subset of the sample points ids[i] of object first + i. Returns (n x K picks, zero padded; degree).");
+  mod.def("hsp_select_strings", [hsp](arr<uint8_t> xb, arr<int64_t> xo, arr<uint8_t> sb, arr<int64_t> so, uint64_t first, arr<uint32_t> ids, unsigned T) {
+    return hsp(misifu::StrSet{{xb.data(), xo.data()}}, xo.size() - 1, misifu::StrSet{{sb.data(), so.data()}}, so.size() - 1, first, ids, T);
+  }, py::arg("xblob"), py::arg("xoff"), py::arg("sblob"), py::arg("soff"), py::arg("first"), py::arg("ids"), py::arg("n_threads") = 0);
+  mod.def("batch_rescore", [](const InvertedIndex& ix, arr<uint64_t> foff, arr<uint32_t> fwd, arr<uint32_t> terms, uint32_t k_s,
+                              uint32_t C, uint64_t C1, bool rescore, bool normalize, unsigned T) {
+    if (terms.ndim() != 2 || foff.ndim() != 1 || uint64_t(foff.size()) != ix.db_size() + 1 || foff.data()[ix.db_size()] != uint64_t(fwd.size()))
+      throw std::invalid_argument("terms must be nq x kr, and foff/fwd the signatures of all n objects");
+    std::vector<uint32_t> flat; std::vector<uint64_t> off; double ns[3];
+    { py::gil_scoped_release rel;
+      misifu::batch_rescore(ix, ix.offsets_data(), ix.ids_data(), foff.data(), fwd.data(), terms.data(), terms.shape(0),
+                            uint32_t(terms.shape(1)), {k_s, C, C1, rescore, normalize}, T, flat, off, ns); }
+    return py::make_tuple(py::array_t<uint32_t>(flat.size(), flat.data()), py::array_t<uint64_t>(off.size(), off.data()),
+                          py::make_tuple(ns[0], ns[1], ns[2]));
+  }, py::arg("index"), py::arg("foff"), py::arg("fwd"), py::arg("terms"), py::arg("k_s"), py::arg("C"), py::arg("C1") = 0,
+     py::arg("rescore") = true, py::arg("normalize") = true, py::arg("n_threads") = 0);
+  mod.def("verify_topk_lanes", [](arr<float> X, arr<float> Q, arr<uint32_t> cf, arr<uint64_t> co, uint32_t k, unsigned T) {
+    if (X.ndim() != 2 || Q.ndim() != 2 || X.shape(1) != Q.shape(1) || co.size() != Q.shape(0) + 1) throw std::invalid_argument("bad shapes");
+    const uint64_t nq = Q.shape(0);
+    auto ids = py::array_t<uint32_t>({nq, uint64_t(k)}); auto d = py::array_t<float>({nq, uint64_t(k)});
+    auto* ip = ids.mutable_data(); auto* dp = d.mutable_data();
+    { py::gil_scoped_release rel; misifu::verify_topk_lanes(X.data(), uint32_t(X.shape(1)), Q.data(), nq, cf.data(), co.data(), k, ip, dp, T); }
+    return py::make_tuple(ids, d);
+  }, py::arg("X"), py::arg("Q"), py::arg("cand_flat"), py::arg("cand_off"), py::arg("k"), py::arg("n_threads") = 0);
 }
